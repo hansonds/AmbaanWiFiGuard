@@ -213,7 +213,8 @@ namespace Ambaan
                     barBox.Children.Add(new Border { Height = 7, CornerRadius = new CornerRadius(0, 3, 3, 0), Width = Math.Max(0, 150 * t.Value[1] / max), Background = Ui.B("#A5B4FC") });
                     Grid.SetColumn(barBox, 1); g.Children.Add(barBox);
                     double[] r;
-                    string now = rate.TryGetValue(t.Key, out r) && r[0] + r[1] > 500 ? "  ·  " + ((r[0] + r[1]) * 8 / 1e6).ToString("0.0") + " Mbps now" : "";
+                    double bps = rate.TryGetValue(t.Key, out r) ? r[0] + r[1] : 0;
+                    string now = bps > 500 ? "  ·  " + (bps >= 125000 ? (bps * 8 / 1e6).ToString("0.0") + " Mbps now" : (bps / 1000).ToString("0") + " KB/s now") : "";
                     var v = Ui.Text(NetUtil.Size(tot) + now, 11.5, now != "" ? "#5FD39A" : "#A3ADBD");
                     v.ToolTip = "Downloaded " + NetUtil.Size(t.Value[0]) + " · uploaded " + NetUtil.Size(t.Value[1]);
                     Grid.SetColumn(v, 2); g.Children.Add(v);
