@@ -26,14 +26,24 @@ namespace Ambaan
             Func<string, bool> has = n => e.Args.Any(a => a.TrimStart('-', '/').Equals(n, StringComparison.OrdinalIgnoreCase));
 
             // helper runs (started with admin rights by the normal copy): change DNS, then quit
-            if (has("dns-apply") || has("dns-reset"))
+            if (has("dns-apply") || has("dns-reset") || has("cleanup"))
             {
                 try
                 {
                     Paths.Init();
                     var c = Settings.Load();
-                    if (has("dns-apply")) DnsGuard.Apply(c, true); else DnsGuard.Reset();
-                    AutoStart.Sync(c);
+                    if (has("cleanup"))
+                    {
+                        // uninstall: put DNS back to automatic if DNS Guard had set it, remove the sign-in task and the Run entry
+                        if (c.DnsGuard) DnsGuard.Reset();
+                        if (DnsGuard.TaskExists()) DnsGuard.TaskDisable();
+                        AutoStart.Apply(false);
+                    }
+                    else
+                    {
+                        if (has("dns-apply")) DnsGuard.Apply(c, true); else DnsGuard.Reset();
+                        AutoStart.Sync(c);
+                    }
                 }
                 catch (Exception ex) { Log.Error("dns helper", ex); }
                 Shutdown(0); return;

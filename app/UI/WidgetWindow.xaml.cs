@@ -153,7 +153,10 @@ namespace Ambaan
 
         void Shell_MouseDown(object sender, MouseButtonEventArgs e)
         {
-            if (IsInside(e.OriginalSource as DependencyObject, DevScroll)) return;
+            var src0 = e.OriginalSource as DependencyObject;
+            // clickable parts handle their own click: dragging from them would swallow it
+            foreach (var el in new DependencyObject[] { DevScroll, ChipDevices, ChipDns, TileSpeedCard, LocationHint })
+                if (IsInside(src0, el)) return;
             try { DragMove(); } catch { return; }
             var center = new Point(Left + ActualWidth / 2, Top + ActualHeight / 2);
             var wa = Ui.WorkArea(this, center);

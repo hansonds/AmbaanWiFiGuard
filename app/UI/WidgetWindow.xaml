@@ -87,7 +87,7 @@
                     </UniformGrid>
                     <UniformGrid Columns="3" Margin="0,8,0,0">
                         <Border Style="{StaticResource Card}" Margin="0,0,4,0"><StackPanel><TextBlock Style="{StaticResource Label}" Text="DATA TODAY"/><TextBlock x:Name="TileData" FontSize="14" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis"/></StackPanel></Border>
-                        <Border Style="{StaticResource Card}" Margin="4,0,4,0"><StackPanel><TextBlock Style="{StaticResource Label}" Text="UPTIME TODAY"/><TextBlock x:Name="TileUptime" FontSize="14" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis"/></StackPanel></Border>
+                        <Border Style="{StaticResource Card}" Margin="4,0,4,0"><StackPanel><TextBlock Style="{StaticResource Label}" Text="UPTIME"/><TextBlock x:Name="TileUptime" FontSize="14" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis"/></StackPanel></Border>
                         <Border Style="{StaticResource Card}" Margin="4,0,0,0"><StackPanel><TextBlock Style="{StaticResource Label}" Text="OUTAGES"/><TextBlock x:Name="TileOutages" FontSize="14" FontWeight="SemiBold" Text="0 today" TextTrimming="CharacterEllipsis"/></StackPanel></Border>
                     </UniformGrid>
 

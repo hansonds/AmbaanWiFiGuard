@@ -13,7 +13,8 @@ namespace Ambaan
     {
         public double? Last; public DateTime? LastAt; public double? Usual;
         public List<double> Hist = new List<double>();
-        public bool Busy, Manual, PingBusy, WasSlow;
+        public bool Busy, Manual, PingBusy, WasSlow, PingWorked;
+        public DateTime LastEarlyTest = DateTime.MinValue;
         public DateTime NextTest = DateTime.Now.AddMinutes(2), NextPing = DateTime.Now.AddSeconds(30), LastAlert = DateTime.MinValue;
         public int SlowCount;
         public int? PingAvg, PingLoss, Jitter;
@@ -205,7 +206,13 @@ namespace Ambaan
         async void PingRouter()
         {
             if (routerBusy) return; routerBusy = true;
-            try { RouterMs = await NetUtil.PingMs(Primary?.Gateway?.ToString(), 400); }
+            try
+            {
+                string gw = Primary?.Gateway?.ToString();
+                var ms = await NetUtil.PingMs(gw, 400);
+                if (ms == null && gw != null) ms = await NetUtil.TcpMs(gw, 80, 400) ?? await NetUtil.TcpMs(gw, 443, 400);
+                RouterMs = ms;
+            }
             finally { routerBusy = false; }
         }
 
@@ -216,9 +223,10 @@ namespace Ambaan
             {
                 var ms = await NetUtil.PingMs("1.1.1.1", 800);
                 if (ms == null) ms = await NetUtil.PingMs("8.8.8.8", 800);
+                if (ms == null) ms = await NetUtil.TcpMs("1.1.1.1", 443, 1500) ?? await NetUtil.TcpMs("8.8.8.8", 443, 1500);
                 NetMs = ms;
                 bool linkUp = Wifi.Connected || Primary != null;
-                string msg = Outages.Check(ms != null, RouterMs != null, linkUp);
+                string msg = linkUp || Outages.DownSince != null ? Outages.Check(ms != null, RouterMs != null, linkUp) : null;
                 if (msg != null)
                 {
                     Book.WriteAlert(ms == null ? "Internet down" : "Internet back", msg);
@@ -266,8 +274,9 @@ namespace Ambaan
             var sp = Speed;
             if (sp.Busy) { if (manual) sp.Manual = true; return; }
             sp.Busy = true; sp.Manual = manual;
-            IPAddress bind = Wifi.Connected ? NetUtil.WifiIp(Wifi.Name) : null;
-            sp.Via = bind != null ? "Wi-Fi" : "cable";
+            bool viaWifi = Wifi.Connected && (Primary == null || Primary.IsWifi);
+            IPAddress bind = viaWifi && Primary != null ? Primary.Local : null;
+            sp.Via = viaWifi ? "Wi-Fi" : "cable";
             SpeedResult r = null;
             try { r = await Task.Run(() => SpeedTest.Download(bind, manual ? 10_000_000 : 5_000_000)); }
             catch (Exception ex) { Log.Error("speedtest", ex); }
@@ -290,7 +299,13 @@ namespace Ambaan
                 int ok = got.Count;
                 sp.PingLoss = (4 - ok) * 25; sp.PingAvg = ok > 0 ? (int)got.Average() : (int?)null;
                 sp.Jitter = ok > 1 ? (int)Math.Round(Enumerable.Range(1, ok - 1).Average(i => Math.Abs(got[i] - got[i - 1]))) : (int?)null;
-                if ((sp.PingLoss >= 50 || (sp.PingAvg ?? 0) > 250) && DateTime.Now < sp.NextTest) sp.NextTest = DateTime.Now;   // looks bad: test now
+                bool bad = sp.PingLoss >= 50 || (sp.PingAvg ?? 0) > 250;
+                // looks bad: test now. Only when pings normally work here, and at most every 15 min (some networks block ping).
+                if (bad && sp.PingWorked && (DateTime.Now - sp.LastEarlyTest).TotalMinutes >= 15 && DateTime.Now < sp.NextTest)
+                {
+                    sp.LastEarlyTest = DateTime.Now; sp.NextTest = DateTime.Now;
+                }
+                if (ok >= 3) sp.PingWorked = true;
             }
             catch (Exception ex) { Log.Error("ping probe", ex); }
             finally { sp.PingBusy = false; }
@@ -355,6 +370,7 @@ namespace Ambaan
             {
                 sp.SlowCount++;
                 if (sp.SlowCount == 1) sp.NextTest = now.AddSeconds(20);   // confirm before shouting
+                else if (mbps == null && Outages.DownSince != null) sp.NextTest = now.AddMinutes(5);   // internet is down: the outage notice covers it
                 else if ((now - sp.LastAlert).TotalMinutes >= 15)
                 {
                     sp.LastAlert = now; sp.WasSlow = true;

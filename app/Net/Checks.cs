@@ -173,6 +173,7 @@ namespace Ambaan
                 {
                     if (ni.OperationalStatus != OperationalStatus.Up) continue;
                     if (ni.NetworkInterfaceType != NetworkInterfaceType.Ethernet && ni.NetworkInterfaceType != NetworkInterfaceType.Wireless80211) continue;
+                    if (NetUtil.IsVirtual(ni)) continue;
                     var p = ni.GetIPProperties();
                     foreach (var ua in p.UnicastAddresses)
                     {
@@ -335,6 +336,7 @@ namespace Ambaan
 
         void Record(DateTime s, DateTime e, string cause)
         {
+            todayCount = -1;
             Csv.Append(File, new[] { "Start", "End", "Minutes", "Cause" }, s.ToString("s"), e.ToString("s"), Math.Round((e - s).TotalMinutes, 1), cause);
         }
 
@@ -386,7 +388,13 @@ namespace Ambaan
             return r;
         }
 
-        public int CountToday() { return Recent(200).Count(o => o.Start.Date == DateTime.Today); }
+        int todayCount = -1; DateTime todayCountDay;
+        /// <summary>Outages that started today (cached: the widget asks every second).</summary>
+        public int CountToday()
+        {
+            if (todayCount < 0 || todayCountDay != DateTime.Today) { todayCount = Recent(200).Count(o => o.Start.Date == DateTime.Today); todayCountDay = DateTime.Today; }
+            return todayCount;
+        }
     }
 
     /// <summary>Data used by this PC per day (Wi-Fi + Ethernet). Per-adapter counters, so a reconnect never double counts.</summary>

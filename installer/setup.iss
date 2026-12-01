@@ -79,7 +79,11 @@ begin
 end;
 
 function InitializeUninstall(): Boolean;
+var R: Integer;
 begin
   CloseRunningApp();
+  // DNS Guard left a sign-in task (admin) and maybe a fixed DNS: ask Ambaan to clean up (one permission prompt)
+  if Exec(ExpandConstant('{sys}\schtasks.exe'), '/Query /TN {#AppId}', '', SW_HIDE, ewWaitUntilTerminated, R) and (R = 0) then
+    ShellExec('runas', ExpandConstant('{app}\{#AppId}.exe'), '--cleanup', '', SW_HIDE, ewWaitUntilTerminated, R);
   Result := True;
 end;

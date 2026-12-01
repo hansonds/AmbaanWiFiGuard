@@ -319,14 +319,14 @@ namespace Ambaan
             Version++; Build();
         }
 
-        /// <summary>Watched devices: "X is home" / "X left" (gone for 10 min: phones nap, so be patient).</summary>
+        /// <summary>Watched devices: "X is home" / "X left" (gone for 20 min: phones nap, so be patient).</summary>
         void CheckWatched(DateTime now)
         {
             if ((now - E.StartedAt).TotalSeconds < 90) return;   // first sweeps not done yet
             foreach (var mac in Watched)
             {
                 DevEntry e;
-                bool isHome = Map.TryGetValue(mac, out e) && e.LastAlive != DateTime.MinValue && (now - e.LastAlive).TotalMinutes < 10;
+                bool isHome = Map.TryGetValue(mac, out e) && e.LastAlive != DateTime.MinValue && (now - e.LastAlive).TotalMinutes < 20;
                 bool was;
                 if (!home.TryGetValue(mac, out was)) { home[mac] = isHome; continue; }
                 if (was == isHome) continue;
@@ -334,7 +334,7 @@ namespace Ambaan
                 string name; Known.TryGetValue(mac, out name);
                 if (string.IsNullOrEmpty(name) || name == Unnamed) name = "Watched device";
                 WriteAlert(isHome ? "Device arrived" : "Device left", name + "; MAC " + mac);
-                E.RaiseBalloon(isHome ? name + " is home" : name + " left", isHome ? name + " just joined your Wi-Fi." : name + " has not been on your Wi-Fi for 10 minutes.");
+                E.RaiseBalloon(isHome ? name + " is home" : name + " left", isHome ? name + " just joined your Wi-Fi." : name + " has not been on your Wi-Fi for 20 minutes.");
             }
         }
 

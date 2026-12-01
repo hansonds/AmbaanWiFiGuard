@@ -167,6 +167,7 @@ namespace Ambaan
             {
                 lock (L)
                 {
+                    Trim(path);
                     bool isNew = !File.Exists(path);
                     var sb = new StringBuilder();
                     if (isNew) sb.AppendLine(string.Join(",", header.Select(Q)));
@@ -175,6 +176,20 @@ namespace Ambaan
                 }
             }
             catch (Exception ex) { Log.Error("csv " + path, ex); }
+        }
+
+        /// <summary>Over 2 MB: keep the header and the newest half.</summary>
+        static void Trim(string path)
+        {
+            try
+            {
+                if (!File.Exists(path) || new FileInfo(path).Length < 2_000_000) return;
+                var lines = File.ReadAllLines(path, Encoding.UTF8);
+                var keep = new List<string> { lines[0] };
+                keep.AddRange(lines.Skip(lines.Length / 2));
+                File.WriteAllLines(path, keep, new UTF8Encoding(false));
+            }
+            catch (Exception ex) { Log.Error("csv trim", ex); }
         }
 
         public static List<Dictionary<string, string>> Read(string path, int lastN = 0)

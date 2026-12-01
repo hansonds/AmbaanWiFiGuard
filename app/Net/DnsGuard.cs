@@ -62,6 +62,21 @@ namespace Ambaan
             }
         }
 
+        /// <summary>Exit code of a command (-1 if it could not run). Works in every Windows language.</summary>
+        public static int Code(string exe, string args, int waitMs = 15000)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo(exe, args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, WindowStyle = ProcessWindowStyle.Hidden };
+                using (var p = Process.Start(psi))
+                {
+                    p.StandardOutput.ReadToEnd(); p.StandardError.ReadToEnd();
+                    return p.WaitForExit(waitMs) ? p.ExitCode : -1;
+                }
+            }
+            catch { return -1; }
+        }
+
         public static string Run(string exe, string args, int waitMs = 15000)
         {
             try
@@ -83,7 +98,8 @@ namespace Ambaan
 
         static string Netsh => Path.Combine(Environment.SystemDirectory, "netsh.exe");
 
-        /// <summary>Connected adapters with an internet route (Wi-Fi, Ethernet, USB tethering). Skips loopback, VPN tunnels, hotspot host side.</summary>
+        /// <summary>Connected adapters with an internet route (Wi-Fi, Ethernet, USB tethering). Skips loopback, VPN tunnels, hotspot host side.
+        /// Real adapters come first, so "DNS in use" shows Wi-Fi / Ethernet rather than a virtual switch.</summary>
         public static List<NetworkInterface> ActiveAdapters()
         {
             var list = new List<NetworkInterface>();
@@ -98,7 +114,7 @@ namespace Ambaan
                 }
                 catch { }
             }
-            return list;
+            return list.OrderBy(n => NetUtil.IsVirtual(n) ? 1 : 0).ToList();
         }
 
         static bool Valid(string s, AddressFamily fam)
@@ -145,7 +161,7 @@ namespace Ambaan
                 }
                 catch { }
             }
-            if (c.DnsEncrypted) EnableDoh(want4.Concat(want6));
+            if (c.DnsEncrypted && (changed > 0 || force)) EnableDoh(want4.Concat(want6));
             if (changed > 0 || force) { try { Native.DnsFlushResolverCache(); } catch { } }
             if (changed > 0) Log.Write("DNS Guard applied " + c.DnsPreset + " on " + changed + " adapter setting(s)");
             return changed;
@@ -220,7 +236,7 @@ namespace Ambaan
         // ---------- start at sign-in WITH admin rights, no UAC prompt (Task Scheduler) ----------
         const string TaskName = "AmbaanWiFiGuard";
 
-        public static bool TaskExists() { return Run("schtasks.exe", "/Query /TN " + TaskName).IndexOf(TaskName, StringComparison.OrdinalIgnoreCase) >= 0; }
+        public static bool TaskExists() { return Code("schtasks.exe", "/Query /TN " + TaskName) == 0; }
 
         public static void TaskEnable()
         {
@@ -247,7 +263,7 @@ namespace Ambaan
         public static void TaskDisable() { Run("schtasks.exe", "/Delete /TN " + TaskName + " /F"); }
 
         /// <summary>Start the admin copy through the task (no UAC prompt). True if the task exists and was started.</summary>
-        public static bool TaskRun() { return Run("schtasks.exe", "/Run /TN " + TaskName).IndexOf("SUCCESS", StringComparison.OrdinalIgnoreCase) >= 0; }
+        public static bool TaskRun() { return Code("schtasks.exe", "/Run /TN " + TaskName) == 0; }
 
         /// <summary>Run this EXE with admin rights (UAC prompt). Returns false if the user said no.</summary>
         public static bool RunElevated(string args, bool wait)

@@ -70,6 +70,7 @@ namespace Ambaan
     public static class WlanApi
     {
         static IntPtr handle = IntPtr.Zero;
+        static readonly Dictionary<string, string> bandCache = new Dictionary<string, string>();
         static readonly object L = new object();
 
         static IntPtr H
@@ -160,8 +161,15 @@ namespace Ambaan
                     w.Band = w.Channel > 14 ? "5 GHz" : w.Channel > 0 ? "2.4 GHz" : "";
                     if (w.Bssid != "")
                     {
-                        var me = BssList(g).FirstOrDefault(b => b.Bssid == w.Bssid);
-                        if (me != null && me.Band != "") w.Band = me.Band;
+                        string band;
+                        if (!bandCache.TryGetValue(w.Bssid + w.Channel, out band))
+                        {
+                            var me = BssList(g).FirstOrDefault(b => b.Bssid == w.Bssid);
+                            band = me != null ? me.Band : "";
+                            if (bandCache.Count > 50) bandCache.Clear();
+                            bandCache[w.Bssid + w.Channel] = band;
+                        }
+                        if (band != "") w.Band = band;
                     }
                 }
                 catch (Exception ex) { Log.Error("wlan", ex); }
@@ -221,7 +229,7 @@ namespace Ambaan
                     if (rc == 5) { blocked = true; continue; }
                     if (rc != 0) continue;
                     Native.WlanFreeMemory(list);
-                    all.AddRange(BssList(g));
+                    all.AddRange(BssList(g));   // reads the same list again, parsed
                 }
             }
             return all;
@@ -257,6 +265,7 @@ namespace Ambaan
                     if (ni.OperationalStatus != OperationalStatus.Up) continue;
                     if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
                     var p = ni.GetIPProperties();
+                    bool virt = IsVirtual(ni);
                     IPv4InterfaceProperties v4 = null;
                     try { v4 = p.GetIPv4Properties(); } catch { }
                     if (v4 == null) continue;
@@ -265,8 +274,8 @@ namespace Ambaan
                     var ua = p.UnicastAddresses.FirstOrDefault(u => u.Address.AddressFamily == AddressFamily.InterNetwork);
                     if (ua == null) continue;
                     var pr = new Primary { Ni = ni, Local = ua.Address, Mask = ua.IPv4Mask, Gateway = gw, Index = v4.Index, IsWifi = ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 };
-                    if (v4.Index == best) return pr;
-                    if (fallback == null) fallback = pr;
+                    if (v4.Index == best && !virt) return pr;
+                    if (fallback == null || (!virt && IsVirtual(fallback.Ni))) fallback = pr;
                 }
                 return fallback;
             }
@@ -296,6 +305,32 @@ namespace Ambaan
             }
             catch { }
             return null;
+        }
+
+        /// <summary>Time to open a TCP connection (for networks that block ping). Null if it fails.</summary>
+        public static async Task<int?> TcpMs(string host, int port, int timeout)
+        {
+            if (string.IsNullOrEmpty(host)) return null;
+            var c = new TcpClient();
+            try
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var t = c.ConnectAsync(host, port);
+                var done = await Task.WhenAny(t, Task.Delay(timeout)).ConfigureAwait(false);
+                if (done == t && !t.IsFaulted && c.Connected) return (int)sw.ElapsedMilliseconds;
+                t.ContinueWith(x => { var ignored = x.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+            }
+            catch { }
+            finally { try { c.Close(); } catch { } }
+            return null;
+        }
+
+        /// <summary>Virtual adapters (Hyper-V, WSL, VMware, VirtualBox, VPN) carry the same traffic twice: leave them out of counts.</summary>
+        public static bool IsVirtual(NetworkInterface n)
+        {
+            string d = ((n.Description ?? "") + " " + (n.Name ?? "")).ToLowerInvariant();
+            return d.Contains("virtual") || d.Contains("hyper-v") || d.Contains("vethernet") || d.Contains("vmware") || d.Contains("virtualbox")
+                || d.Contains("wsl") || d.Contains("vpn") || d.Contains("tap-") || d.Contains("wireguard") || d.Contains("loopback") || d.Contains("bluetooth");
         }
 
         /// <summary>Windows neighbour (ARP) table for IPv4.</summary>
@@ -361,6 +396,7 @@ namespace Ambaan
                 {
                     if (n.OperationalStatus != OperationalStatus.Up) continue;
                     if (n.NetworkInterfaceType != NetworkInterfaceType.Ethernet && n.NetworkInterfaceType != NetworkInterfaceType.Wireless80211) continue;
+                    if (IsVirtual(n)) continue;
                     try { var s = n.GetIPStatistics(); d[n.Id] = new[] { s.BytesReceived, s.BytesSent }; } catch { }
                 }
             }

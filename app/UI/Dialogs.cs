@@ -146,7 +146,7 @@ namespace Ambaan
                     // DNS Guard needs Ambaan itself to run with admin rights: restart it that way (one prompt; after that it starts so at sign-in)
                     msg.Text = "Windows will ask for permission...";
                     if (DnsGuard.RunElevated("--elevated-start", false)) { w.Close(); App.Quit(); }
-                    else msg.Text = "Administrator permission was not given, so nothing changed.";
+                    else { c.DnsGuard = false; c.Save(); guard.IsChecked = false; msg.Text = "Administrator permission was not given, so nothing changed."; }
                 }
                 else
                 {
