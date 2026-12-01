@@ -31,6 +31,7 @@ namespace Ambaan
         static readonly object L = new object();
         static Dictionary<int, long[]> pending = new Dictionary<int, long[]>();
         public static bool Running;
+        static long events;
         public static string Error = "";
 
         // per app: today's totals and the live rate
@@ -93,7 +94,12 @@ namespace Ambaan
 
                     thread = new Thread(() =>
                     {
-                        try { ProcessTrace(new[] { trace }, 1, IntPtr.Zero, IntPtr.Zero); }
+                        try
+                        {
+                            uint prc = ProcessTrace(new[] { trace }, 1, IntPtr.Zero, IntPtr.Zero);
+                            Log.Write("per-app data stopped: ProcessTrace returned " + prc + " after " + events + " events");
+                            if (prc != 0) Error = "Windows stopped the network trace (code " + prc + ").";
+                        }
                         catch (Exception ex) { Log.Error("app traffic", ex); }
                         Running = false;
                     }) { IsBackground = true, Name = "app-traffic" };
@@ -126,6 +132,7 @@ namespace Ambaan
         {
             try
             {
+                events++;
                 int id = (ushort)Marshal.ReadInt16(rec, 40);
                 bool recv;
                 if (id == 11 || id == 27 || id == 43 || id == 59) recv = true;
