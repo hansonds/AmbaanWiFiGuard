@@ -16,7 +16,7 @@ namespace Ambaan
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern uint StartTrace(out ulong handle, string name, IntPtr props);
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern uint ControlTrace(ulong handle, string name, IntPtr props, uint code);
         [DllImport("advapi32.dll")] static extern uint EnableTraceEx2(ulong handle, ref Guid provider, uint control, byte level, ulong any, ulong all, uint timeout, IntPtr param);
-        [DllImport("advapi32.dll")] static extern ulong OpenTrace(IntPtr logfile);
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "OpenTraceW", ExactSpelling = true)] static extern ulong OpenTrace(IntPtr logfile);
         [DllImport("advapi32.dll")] static extern uint ProcessTrace(ulong[] handles, uint count, IntPtr start, IntPtr end);
         [DllImport("advapi32.dll")] static extern uint CloseTrace(ulong handle);
 
