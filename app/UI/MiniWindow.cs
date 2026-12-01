@@ -55,7 +55,7 @@ namespace Ambaan
             item("Hide (Ctrl+Alt+W)", HideMini);
             shell.ContextMenu = menu;
             SourceInitialized += (s, e) => { Glass.ToolWindow(this); Glass.Apply(this, E.Cfg.Glass); };
-            SizeChanged += (s, e) => Glass.Round(this, 17, E.Cfg.Glass);
+            SizeChanged += (s, e) => { Glass.Round(this, 17, E.Cfg.Glass); if (Shown) KeepOnScreen(); };
             E.Changed += Refresh;
         }
 
@@ -63,16 +63,22 @@ namespace Ambaan
 
         public void ShowMini()
         {
-            if (!IsVisible) Show();
             Shown = true;
+            Refresh();   // fill the text first, so the size is right before placing it
+            if (!IsVisible) Show();
             UpdateLayout();
+            KeepOnScreen();
+            BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)));
+        }
+
+        /// <summary>Saved spot, or bottom-right; always fully on screen (the text width changes as speeds change).</summary>
+        void KeepOnScreen()
+        {
             var wa = SystemParameters.WorkArea;
             double x = E.Cfg.MiniX ?? (wa.Right - ActualWidth - 16), y = E.Cfg.MiniY ?? (wa.Bottom - ActualHeight - 16);
-            // keep it on screen (screen size may have changed)
             var area = Ui.WorkArea(this, new Point(x + 10, y + 10));
-            Left = Math.Max(area.Left, Math.Min(x, area.Right - ActualWidth)); Top = Math.Max(area.Top, Math.Min(y, area.Bottom - ActualHeight));
-            BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)));
-            Refresh();
+            Left = Math.Max(area.Left, Math.Min(x, area.Right - ActualWidth - 4));
+            Top = Math.Max(area.Top, Math.Min(y, area.Bottom - ActualHeight - 4));
         }
 
         public void HideMini()
