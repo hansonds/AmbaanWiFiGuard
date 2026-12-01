@@ -386,21 +386,38 @@ namespace Ambaan
             return c == '2' || c == '6' || c == 'A' || c == 'E';
         }
 
-        /// <summary>Bytes received/sent per adapter (Wi-Fi and Ethernet that are up).</summary>
-        public static Dictionary<string, long[]> Counters()
+        /// <summary>Adapters that lead to the internet (up, with a gateway). Virtual ones (VPN, Hyper-V switch, WSL) are dropped
+        /// only when a real one is there too: on some PCs the Hyper-V switch IS the way out.</summary>
+        public static List<NetworkInterface> InternetAdapters()
         {
-            var d = new Dictionary<string, long[]>();
+            var all = new List<NetworkInterface>();
             try
             {
                 foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
                 {
-                    if (n.OperationalStatus != OperationalStatus.Up) continue;
-                    if (n.NetworkInterfaceType != NetworkInterfaceType.Ethernet && n.NetworkInterfaceType != NetworkInterfaceType.Wireless80211) continue;
-                    if (IsVirtual(n)) continue;
-                    try { var s = n.GetIPStatistics(); d[n.Id] = new[] { s.BytesReceived, s.BytesSent }; } catch { }
+                    try
+                    {
+                        if (n.OperationalStatus != OperationalStatus.Up) continue;
+                        if (n.NetworkInterfaceType == NetworkInterfaceType.Loopback || n.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                        if (!n.GetIPProperties().GatewayAddresses.Any(g => !g.Address.Equals(IPAddress.Any) && !g.Address.Equals(IPAddress.IPv6Any))) continue;
+                        all.Add(n);
+                    }
+                    catch { }
                 }
             }
             catch { }
+            var real = all.Where(n => !IsVirtual(n)).ToList();
+            return real.Count > 0 ? real : all;
+        }
+
+        /// <summary>Bytes received/sent per internet adapter.</summary>
+        public static Dictionary<string, long[]> Counters()
+        {
+            var d = new Dictionary<string, long[]>();
+            foreach (var n in InternetAdapters())
+            {
+                try { var s = n.GetIPStatistics(); d[n.Id] = new[] { s.BytesReceived, s.BytesSent }; } catch { }
+            }
             return d;
         }
 

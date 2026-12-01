@@ -169,11 +169,8 @@ namespace Ambaan
             var localV6 = new HashSet<string>();
             try
             {
-                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                foreach (var ni in NetUtil.InternetAdapters())
                 {
-                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
-                    if (ni.NetworkInterfaceType != NetworkInterfaceType.Ethernet && ni.NetworkInterfaceType != NetworkInterfaceType.Wireless80211) continue;
-                    if (NetUtil.IsVirtual(ni)) continue;
                     var p = ni.GetIPProperties();
                     foreach (var ua in p.UnicastAddresses)
                     {

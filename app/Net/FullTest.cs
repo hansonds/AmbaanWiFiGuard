@@ -90,7 +90,7 @@ namespace Ambaan
             }
 
             say("Testing DNS...");
-            var dnsServer = DnsGuard.ActiveAdapters().Where(n => !NetUtil.IsVirtual(n))
+            var dnsServer = NetUtil.InternetAdapters()
                 .SelectMany(n => { try { return n.GetIPProperties().DnsAddresses.ToList(); } catch { return new List<IPAddress>(); } })
                 .FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
             int? q = dnsServer != null ? DnsShield.Query(dnsServer, "www.microsoft.com", 3000) : null;

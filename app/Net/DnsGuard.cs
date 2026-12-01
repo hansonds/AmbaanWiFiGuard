@@ -102,6 +102,7 @@ namespace Ambaan
         /// Real adapters come first, so "DNS in use" shows Wi-Fi / Ethernet rather than a virtual switch.</summary>
         public static List<NetworkInterface> ActiveAdapters()
         {
+            // DNS is set on every adapter with a gateway (as SilentDNS did); real ones listed first
             var list = new List<NetworkInterface>();
             foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
             {
