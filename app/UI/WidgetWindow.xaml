@@ -17,6 +17,7 @@
                         <Button x:Name="BtnSpeed" Style="{StaticResource IconBtn}" Content="&#xE945;" ToolTip="Speed test now"/>
                         <Button x:Name="BtnHistory" Style="{StaticResource IconBtn}" Content="&#xE9D2;" ToolTip="History and tools"/>
                         <Button x:Name="BtnSettings" Style="{StaticResource IconBtn}" Content="&#xE713;" ToolTip="Settings"/>
+                        <Button x:Name="BtnMini" Style="{StaticResource IconBtn}" Content="&#xE73F;" ToolTip="Mini mode (small pill)"/>
                         <Button x:Name="BtnExpand" Style="{StaticResource IconBtn}" Content="&#xE70D;" ToolTip="Show more"/>
                         <Button x:Name="BtnClose" Style="{StaticResource IconBtn}" Content="&#xE8BB;" ToolTip="Hide to the tray (Ctrl+Alt+W). Exit from the tray menu."/>
                     </StackPanel>

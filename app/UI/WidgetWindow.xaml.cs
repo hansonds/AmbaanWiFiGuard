@@ -37,6 +37,7 @@ namespace Ambaan
             BtnSettings.Click += (s, e) => SettingsWindow.Open();
             BtnExpand.Click += (s, e) => SetExpanded(!E.Cfg.Expanded);
             BtnClose.Click += (s, e) => HideToTray();
+            BtnMini.Click += (s, e) => App.SetMini(true);
             BtnFull.Click += (s, e) => FullTestWindow.Open();
             BtnScan.Click += (s, e) => E.RequestScan();
             BtnDnsCheck.Click += (s, e) => { E.Dns = null; E.RequestDns(); };
@@ -98,7 +99,17 @@ namespace Ambaan
             BeginAnimation(OpacityProperty, a);
         }
 
-        public void Toggle() { if (Shown) HideWidget(); else ShowWidget(); }
+        public void Toggle()
+        {
+            if (E.Cfg.Mini) { App.Mini?.Toggle(); return; }
+            if (Shown) HideWidget(); else ShowWidget();
+        }
+
+        /// <summary>Create the window (for the Ctrl+Alt+W hotkey) without showing it, when starting in mini mode.</summary>
+        public void Prepare()
+        {
+            new WindowInteropHelper(this).EnsureHandle();   // raises SourceInitialized: hotkey + glass get set up
+        }
 
         /// <summary>X keeps Ambaan running in the tray (alerts keep working). Exit is in the tray menu.</summary>
         public void HideToTray()

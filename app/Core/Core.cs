@@ -264,6 +264,14 @@ namespace Ambaan
         public double MonthCapGB = 0, DayCapGB = 0;
         public string CapAlerts = "";
         public bool TrayHintShown = false;
+        // 2.2
+        public bool NightTests = false; public int NightFrom = 0, NightTo = 7;
+        public bool WeeklyReport = true; public string LastReportWeek = "";
+        public bool PublicIpAlerts = true; public string LastPublicIp = "";
+        public bool Mini = false; public double? MiniX, MiniY;
+        public bool AppTraffic = false;
+        /// <summary>DNS Guard and per-app data need Ambaan to run with admin rights.</summary>
+        public bool NeedsAdmin => DnsGuard || AppTraffic;
 
         static string FilePath => Path.Combine(Paths.Data, "WidgetSettings.json");
 
@@ -279,7 +287,7 @@ namespace Ambaan
             s.AlertAll = Json.Bool(d, "AlertAll", s.AlertAll);
             s.Voice = Json.Bool(d, "Voice", s.Voice);
             s.Volume = (int)Json.Num(d, "Volume", s.Volume);
-            var ch = Json.Str(d, "Character", s.Character); if (ch == "Ambaan" || ch == "Dhamu") s.Character = ch;
+            var ch = Json.Str(d, "Character", s.Character); if (!string.IsNullOrWhiteSpace(ch)) s.Character = ch;
             s.QuietHours = Json.Bool(d, "QuietHours", s.QuietHours);
             s.QuietFrom = (int)Json.Num(d, "QuietFrom", s.QuietFrom);
             s.QuietTo = (int)Json.Num(d, "QuietTo", s.QuietTo);
@@ -298,6 +306,12 @@ namespace Ambaan
             s.MonthCapGB = Json.Num(d, "MonthCapGB", 0); s.DayCapGB = Json.Num(d, "DayCapGB", 0);
             s.CapAlerts = Json.Str(d, "CapAlerts", "");
             s.TrayHintShown = Json.Bool(d, "TrayHintShown", false);
+            s.NightTests = Json.Bool(d, "NightTests", false); s.NightFrom = (int)Json.Num(d, "NightFrom", 0); s.NightTo = (int)Json.Num(d, "NightTo", 7);
+            s.WeeklyReport = Json.Bool(d, "WeeklyReport", true); s.LastReportWeek = Json.Str(d, "LastReportWeek", "");
+            s.PublicIpAlerts = Json.Bool(d, "PublicIpAlerts", true); s.LastPublicIp = Json.Str(d, "LastPublicIp", "");
+            s.Mini = Json.Bool(d, "Mini", false);
+            if (d.ContainsKey("MiniX") && d["MiniX"] != null) { s.MiniX = Json.Num(d, "MiniX", 0); s.MiniY = Json.Num(d, "MiniY", 0); }
+            s.AppTraffic = Json.Bool(d, "AppTraffic", false);
             s.Fix();
             return s;
         }
@@ -309,6 +323,7 @@ namespace Ambaan
             if (SpeedEvery < 10) SpeedEvery = 10; if (SpeedEvery > 240) SpeedEvery = 240;
             if (Volume < 0) Volume = 0; if (Volume > 100) Volume = 100;
             QuietFrom = ((QuietFrom % 24) + 24) % 24; QuietTo = ((QuietTo % 24) + 24) % 24;
+            NightFrom = ((NightFrom % 24) + 24) % 24; NightTo = ((NightTo % 24) + 24) % 24;
             if (Corner != "TopLeft" && Corner != "TopRight" && Corner != "BottomLeft" && Corner != "BottomRight") Corner = "BottomRight";
         }
 
@@ -322,9 +337,18 @@ namespace Ambaan
                 ["Glass"] = Glass, ["OutageAlerts"] = OutageAlerts, ["Corner"] = Corner, ["Expanded"] = Expanded,
                 ["ScreenX"] = ScreenX, ["ScreenY"] = ScreenY, ["LastFastDay"] = LastFastDay, ["AutoStartAsked"] = AutoStartAsked,
                 ["DnsGuard"] = DnsGuard, ["DnsPreset"] = DnsPreset, ["DnsP4"] = DnsP4, ["DnsS4"] = DnsS4, ["DnsP6"] = DnsP6, ["DnsS6"] = DnsS6,
-                ["DnsEncrypted"] = DnsEncrypted, ["MonthCapGB"] = MonthCapGB, ["DayCapGB"] = DayCapGB, ["CapAlerts"] = CapAlerts, ["TrayHintShown"] = TrayHintShown
+                ["DnsEncrypted"] = DnsEncrypted, ["MonthCapGB"] = MonthCapGB, ["DayCapGB"] = DayCapGB, ["CapAlerts"] = CapAlerts, ["TrayHintShown"] = TrayHintShown,
+                ["NightTests"] = NightTests, ["NightFrom"] = NightFrom, ["NightTo"] = NightTo, ["WeeklyReport"] = WeeklyReport, ["LastReportWeek"] = LastReportWeek,
+                ["PublicIpAlerts"] = PublicIpAlerts, ["LastPublicIp"] = LastPublicIp, ["Mini"] = Mini, ["MiniX"] = MiniX, ["MiniY"] = MiniY, ["AppTraffic"] = AppTraffic
             };
             Json.Save(FilePath, d);
+        }
+
+        public bool InNightWindow()
+        {
+            if (!NightTests || NightFrom == NightTo) return false;
+            int h = DateTime.Now.Hour;
+            return NightFrom < NightTo ? (h >= NightFrom && h < NightTo) : (h >= NightFrom || h < NightTo);
         }
 
         public bool InQuietHours()
@@ -389,7 +413,7 @@ namespace Ambaan
         {
             try
             {
-                bool task = c.AutoStart && c.DnsGuard;
+                bool task = c.AutoStart && c.NeedsAdmin;
                 if (DnsGuard.IsAdmin)
                 {
                     if (task) DnsGuard.TaskEnable(); else if (DnsGuard.TaskExists()) DnsGuard.TaskDisable();

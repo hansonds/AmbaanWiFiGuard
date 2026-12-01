@@ -9,7 +9,7 @@ using System.Windows.Media;
 
 namespace Ambaan
 {
-    public static class Dialogs
+    public static partial class Dialogs
     {
         static Engine E => Engine.I;
 
@@ -211,6 +211,7 @@ namespace Ambaan
             var note = Ui.Text("Changing DNS needs administrator permission. With DNS Guard on, Ambaan restarts with admin rights once, and from then on starts that way at sign-in with no prompts. Check it works at 1.1.1.1/help. In Chrome or Edge set \"Use secure DNS\" to \"With your current service provider\".", 11, "#A3ADBD", false, true);
             note.Margin = new Thickness(0, 10, 0, 0);
             body.Children.Add(note);
+            Ui.Scrollable(body);
             w.ShowDialog();
         }
 
@@ -301,11 +302,17 @@ namespace Ambaan
             hint.Margin = new Thickness(0, 6, 0, 0); body.Children.Add(hint);
 
             var h2 = Ui.Label("Character and sound"); h2.Margin = new Thickness(0, 16, 0, 4); body.Children.Add(h2);
-            var chars = new[] { "Ambaan", "Dhamu" };
-            var ch = Ui.Combo(chars, Array.IndexOf(chars, c.Character), 120);
-            var pv = Ui.Btn("Preview", "#1FFFFFFF", () => AlertWindow.Pop("New", PreviewMac(), true, chars[ch.SelectedIndex]));
-            pv.Margin = new Thickness(8, 0, 0, 0); pv.Height = 28;
-            var chRow = new StackPanel { Orientation = Orientation.Horizontal }; chRow.Children.Add(ch); chRow.Children.Add(pv);
+            var chars = Characters.All();
+            var ch = Ui.Combo(chars, chars.IndexOf(c.Character), 120);
+            var pv = Ui.Btn("Preview", "#1FFFFFFF", () => AlertWindow.Pop("New", PreviewMac(), true, chars[Math.Max(0, ch.SelectedIndex)]));
+            pv.Margin = new Thickness(6, 0, 0, 0); pv.Height = 28;
+            var add = Ui.Btn("Add...", "#1FFFFFFF", () => Dialogs.AddCharacter(() =>
+            {
+                chars = Characters.All(); ch.Items.Clear(); foreach (var x in chars) ch.Items.Add(x);
+                ch.SelectedIndex = Math.Max(0, chars.IndexOf(E.Cfg.Character));
+            }));
+            add.Margin = new Thickness(6, 0, 0, 0); add.Height = 28; add.ToolTip = "Make your own character from a GIF and voice clips";
+            var chRow = new StackPanel { Orientation = Orientation.Horizontal }; chRow.Children.Add(ch); chRow.Children.Add(pv); chRow.Children.Add(add);
             body.Children.Add(Ui.Row(Ui.Text("Alert character"), chRow));
             var voice = Ui.Check("Character voice on alerts", c.Voice); body.Children.Add(voice);
             var vol = new Slider { Minimum = 0, Maximum = 100, Value = c.Volume, Width = 170, IsSnapToTickEnabled = true, TickFrequency = 5 };
@@ -322,6 +329,16 @@ namespace Ambaan
             var all = Ui.Check("Alert when my named devices reconnect too", c.AlertAll); body.Children.Add(all);
             var outage = Ui.Check("Tell me when the internet goes down / comes back", c.OutageAlerts); body.Children.Add(outage);
             var glass = Ui.Check("Glass effect (blur behind the widget)", c.Glass); body.Children.Add(glass);
+            var ipAlert = Ui.Check("Tell me when my public IP changes", c.PublicIpAlerts); body.Children.Add(ipAlert);
+
+            var h5 = Ui.Label("Night speed tests and weekly report"); h5.Margin = new Thickness(0, 16, 0, 4); body.Children.Add(h5);
+            var night = Ui.Check("Test speed every hour, quietly (no pop-ups), between", c.NightTests); body.Children.Add(night);
+            var hrs = Enumerable.Range(0, 24).Select(x => x.ToString("00") + ":00").ToList();
+            var nf = Ui.Combo(hrs, c.NightFrom, 80); var nt = Ui.Combo(hrs, c.NightTo, 80);
+            var nRow = new StackPanel { Orientation = Orientation.Horizontal };
+            nRow.Children.Add(nf); nRow.Children.Add(new TextBlock { Text = "  to  ", VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.B("#A3ADBD") }); nRow.Children.Add(nt);
+            body.Children.Add(Ui.Row(Ui.Text("Hours (shows when your provider is slow)"), nRow, 6));
+            var weekly = Ui.Check("Make a weekly report every Monday morning", c.WeeklyReport); body.Children.Add(weekly);
 
             var h4 = Ui.Label("Data limits (this PC, 0 = off)"); h4.Margin = new Thickness(0, 16, 0, 4); body.Children.Add(h4);
             var capD = Ui.Input(c.DayCapGB.ToString("0.#"), 80); var capM = Ui.Input(c.MonthCapGB.ToString("0.#"), 80);
@@ -339,7 +356,9 @@ namespace Ambaan
                     if (f <= s) { err.Text = "The good-speed number must be higher than the slow number."; return; }
                     int oldEvery = E.SpeedEvery;
                     c.SlowMbps = s; c.FastMbps = f; c.FastMode = modeKeys[Math.Max(0, mode.SelectedIndex)]; c.SpeedEvery = mins[Math.Max(0, every.SelectedIndex)];
-                    c.Character = chars[Math.Max(0, ch.SelectedIndex)]; c.Voice = voice.IsChecked == true; c.Volume = (int)vol.Value;
+                    c.Character = chars[Math.Max(0, ch.SelectedIndex)];
+                    c.PublicIpAlerts = ipAlert.IsChecked == true; c.WeeklyReport = weekly.IsChecked == true;
+                    c.NightTests = night.IsChecked == true; c.NightFrom = nf.SelectedIndex; c.NightTo = nt.SelectedIndex; c.Voice = voice.IsChecked == true; c.Volume = (int)vol.Value;
                     c.QuietHours = quiet.IsChecked == true; c.QuietFrom = qf.SelectedIndex; c.QuietTo = qt.SelectedIndex;
                     c.AlertAll = all.IsChecked == true; c.OutageAlerts = outage.IsChecked == true;
                     double cd, cm;
@@ -350,7 +369,7 @@ namespace Ambaan
                     c.AutoStartAsked = true;
                     c.Fix(); c.Save();
                     E.SettingsChanged(oldEvery);
-                    if (glassChanged) App.Widget?.ApplyGlass();
+                    if (glassChanged) { App.Widget?.ApplyGlass(); App.Mini?.ApplyGlass(); }
                     w.Close();
                 }),
                 Ui.Btn("Reset to default", "#1FFFFFFF", () =>
@@ -359,6 +378,7 @@ namespace Ambaan
                     slow.Text = d.SlowMbps.ToString("0"); fast.Text = d.FastMbps.ToString("0"); mode.SelectedIndex = 0; every.SelectedIndex = 1;
                     ch.SelectedIndex = 0; voice.IsChecked = true; vol.Value = 100; quiet.IsChecked = false; qf.SelectedIndex = 23; qt.SelectedIndex = 7;
                     auto.IsChecked = true; all.IsChecked = false; outage.IsChecked = true; glass.IsChecked = true; capD.Text = "0"; capM.Text = "0";
+                    ipAlert.IsChecked = true; night.IsChecked = false; nf.SelectedIndex = 0; nt.SelectedIndex = 7; weekly.IsChecked = true;
                 }),
                 Ui.Btn("Cancel", "#1FFFFFFF", () => w.Close())));
             var links = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
@@ -368,6 +388,7 @@ namespace Ambaan
             exit.Click += (s, e) => { w.Close(); App.Quit(); };
             links.Children.Add(about); links.Children.Add(exit);
             body.Children.Add(links);
+            Ui.Scrollable(body);
             w.Show();
         }
 

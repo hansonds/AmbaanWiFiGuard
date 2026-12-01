@@ -12,7 +12,7 @@ using System.Windows.Media;
 namespace Ambaan
 {
     /// <summary>History and tools: speed chart, outages + uptime, data usage, best Wi-Fi channel, alert log.</summary>
-    public static class HistoryWindow
+    public static partial class HistoryWindow
     {
         static Window open;
         static Engine E => Engine.I;
@@ -21,12 +21,12 @@ namespace Ambaan
         {
             if (open != null) { open.Activate(); return; }
             StackPanel body;
-            var w = Ui.Dialog("History and tools", 620, out body, true);
+            var w = Ui.Dialog("History and tools", 660, out body, true);
             open = w; w.Closed += (s, e) => open = null;
 
             var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
             var content = new ContentControl { MinHeight = 340 };
-            var names = new[] { "Speed", "Outages", "Data usage", "Wi-Fi channels", "Network", "Alerts" };
+            var names = new[] { "Speed", "Outages", "Data usage", "Apps", "Wi-Fi channels", "Network", "Alerts" };
             var buttons = new List<Button>();
             Action<string> show = null;
             show = name =>
@@ -35,14 +35,14 @@ namespace Ambaan
                 try
                 {
                     content.Content = name == "Speed" ? SpeedTab() : name == "Outages" ? OutageTab() : name == "Data usage" ? UsageTab()
-                                    : name == "Wi-Fi channels" ? ChannelTab() : name == "Network" ? NetworkTab() : AlertsTab();
+                                    : name == "Apps" ? AppsTab() : name == "Wi-Fi channels" ? ChannelTab() : name == "Network" ? NetworkTab() : AlertsTab();
                 }
                 catch (Exception ex) { Log.Error("history tab", ex); content.Content = Ui.Text("Could not load this tab.", 13); }
             };
             foreach (var n in names)
             {
                 string name = n;
-                var b = Ui.Btn(name, "#1FFFFFFF", () => show(name)); b.Margin = new Thickness(0, 0, 6, 0); b.Height = 30;
+                var b = Ui.Btn(name, "#1FFFFFFF", () => show(name)); b.Margin = new Thickness(0, 0, 5, 0); b.Height = 30; b.Padding = new Thickness(10, 0, 10, 0);
                 buttons.Add(b); tabs.Children.Add(b);
             }
             body.Children.Add(tabs);
@@ -98,6 +98,7 @@ namespace Ambaan
             sp.Children.Add(Ui.Card(chart));
             sp.Children.Add(legend); legend.Margin = new Thickness(2, 6, 0, 0);
             var btns = Ui.Buttons(Ui.Btn("Speed test now", "#D01A73B8", () => E.StartSpeedTest(true)),
+                                  Ui.Btn("Weekly report", "#2EFFFFFF", () => Ui.Open(WeeklyReport.Build(E))),
                                   Ui.Btn("Full test + report", "#2EFFFFFF", FullTestWindow.Open),
                                   Ui.Btn("Open last report", "#2EFFFFFF", () => { var r = FullTest.LatestReport(); if (r != null) Ui.Open(r); else Ui.Info("Report", "Run a Full test first to create a report."); }));
             sp.Children.Add(btns);
@@ -240,7 +241,15 @@ namespace Ambaan
             add("Public IP", "checking...");
             add("Location", "...");
             sp.Children.Add(Ui.Card(grid));
-            var note = Ui.Text("Public IP and location come from Cloudflare (1.1.1.1/cdn-cgi/trace). If it shows another country, a VPN is on.", 11, "#A3ADBD", false, true);
+            var hist = PublicIp.History(8);
+            if (hist.Count > 0)
+            {
+                var hp = new StackPanel();
+                hp.Children.Add(Ui.Label("Public IP history"));
+                foreach (var h in hist) hp.Children.Add(Ui.Text(h["Timestamp"].Replace("T", "  ") + "    " + h["IP"] + (h.ContainsKey("Location") && h["Location"] != "" ? "  (" + h["Location"] + ")" : ""), 11.5, "#A3ADBD"));
+                sp.Children.Add(Ui.Card(hp, 8));
+            }
+            var note = Ui.Text("Public IP and location come from Cloudflare (1.1.1.1/cdn-cgi/trace). If it shows another country, a VPN is on. Ambaan checks it every 10 minutes and tells you when it changes (Settings).", 11, "#A3ADBD", false, true);
             note.Margin = new Thickness(2, 8, 0, 0); sp.Children.Add(note);
             sp.Children.Add(Ui.Buttons(Ui.Btn("Open router page", "#1FFFFFFF", () => { if (E.Primary != null) Ui.Open("http://" + E.Primary.Gateway); }),
                                        Ui.Btn("DNS settings", "#1FFFFFFF", Dialogs.DnsPanel),

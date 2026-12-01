@@ -15,6 +15,15 @@ namespace Ambaan
     {
         Mutex mutex;
         public static WidgetWindow Widget;
+        public static MiniWindow Mini;
+
+        /// <summary>Switch between the full widget and the mini pill.</summary>
+        public static void SetMini(bool on)
+        {
+            var c = Engine.I.Cfg; c.Mini = on; c.Save();
+            if (on) { Widget?.HideWidget(); Mini?.ShowMini(); }
+            else { Mini?.HideMini(); Widget?.ShowWidget(); }
+        }
         public static Tray TrayIcon;
         static bool quitting;
 
@@ -76,7 +85,7 @@ namespace Ambaan
             Log.Write("start " + Paths.Version + (Paths.Portable ? " (portable)" : "") + (atLogin ? " at login" : "") + (DnsGuard.IsAdmin ? " (admin)" : ""));
 
             // DNS Guard needs the admin copy. Started normally? Hand over to the sign-in task (admin, no prompt).
-            if (!DnsGuard.IsAdmin && !atLogin && Settings.Load().DnsGuard && DnsGuard.TaskExists())
+            if (!DnsGuard.IsAdmin && !atLogin && Settings.Load().NeedsAdmin && DnsGuard.TaskExists())
             {
                 try { mutex.ReleaseMutex(); mutex.Dispose(); showEvt.Dispose(); testEvt.Dispose(); } catch { }
                 if (DnsGuard.TaskRun()) { Log.Write("handed over to the admin task"); Shutdown(); return; }
@@ -90,7 +99,7 @@ namespace Ambaan
                 while (true)
                 {
                     int i = WaitHandle.WaitAny(hs);
-                    Dispatcher.BeginInvoke(new Action(() => { if (i == 0) Widget?.ShowWidget(); else FullTestWindow.Open(); }));
+                    Dispatcher.BeginInvoke(new Action(() => { if (i == 0) { if (Engine.I.Cfg.Mini) Mini?.ShowMini(); else Widget?.ShowWidget(); } else FullTestWindow.Open(); }));
                 }
             }) { IsBackground = true }.Start();
 
@@ -104,10 +113,12 @@ namespace Ambaan
             Engine.I.Init();
             Engine.I.AlertRaised += (kind, mac) => AlertWindow.Pop(kind, mac);
             Engine.I.BalloonRaised += (t, x) => TrayIcon?.Balloon(t, x);
+            Engine.I.ReportReady += (t, x, f) => TrayIcon?.Balloon(t, x, f);
 
             TrayIcon = new Tray();
             Widget = new WidgetWindow();
-            Widget.ShowWidget();
+            Mini = new MiniWindow();
+            if (Engine.I.Cfg.Mini) { Widget.Prepare(); Mini.ShowMini(); } else Widget.ShowWidget();
 
             if (!Engine.I.Cfg.AutoStartAsked)
             {
@@ -141,6 +152,11 @@ namespace Ambaan
                         case "history": HistoryWindow.Open(); break;
                         case "fulltest": FullTestWindow.Open(); break;
                         case "dns": Dialogs.DnsPanel(); break;
+                        case "mini": SetMini(true); break;
+                        case "apps": HistoryWindow.Open("Apps"); break;
+                        case "heat": HeatCheckWindow.Open(); break;
+                        case "character": Dialogs.AddCharacter(); break;
+                        case "report": Ui.Open(WeeklyReport.Build(Engine.I)); break;
                         case "network": HistoryWindow.Open("Network"); break;
                         case "alert-new": AlertWindow.Pop("New", Engine.I.Book.Devices.Select(d => d.Mac).FirstOrDefault() ?? "AA-BB-CC-DD-EE-FF", true); break;
                         case "alert-slow": Engine.I.Speed.Last = 3.2; Engine.I.Speed.Diag = "Weak Wi-Fi signal (31%). Move closer to the router or switch to 5 GHz."; AlertWindow.Pop("Slow", null, true, "Dhamu"); break;
@@ -180,7 +196,11 @@ namespace Ambaan
             catch { icon.Icon = System.Drawing.SystemIcons.Information; }
             var m = new WF.ContextMenuStrip();
             m.Items.Add("Show / hide   (Ctrl+Alt+W)", null, (s, e) => App.Widget?.Toggle());
-            m.Items.Add("Expand / collapse", null, (s, e) => App.Widget?.SetExpanded(!Engine.I.Cfg.Expanded));
+            m.Items.Add("Expand / collapse", null, (s, e) => { if (Engine.I.Cfg.Mini) App.SetMini(false); App.Widget?.SetExpanded(!Engine.I.Cfg.Expanded); });
+            var mini = new WF.ToolStripMenuItem("Mini mode");
+            mini.Click += (s, e) => App.SetMini(!Engine.I.Cfg.Mini);
+            m.Items.Add(mini);
+            m.Opening += (s, e) => mini.Checked = Engine.I.Cfg.Mini;
             var corner = new WF.ToolStripMenuItem("Move to corner");
             foreach (var c in new[] { "TopLeft", "TopRight", "BottomLeft", "BottomRight" })
             {
@@ -216,13 +236,21 @@ namespace Ambaan
             m.Items.Add("Speed test now", null, (s, e) => Engine.I.StartSpeedTest(true));
             m.Items.Add("Full Wi-Fi test", null, (s, e) => FullTestWindow.Open());
             m.Items.Add("History and tools", null, (s, e) => HistoryWindow.Open());
+            m.Items.Add("Data per app", null, (s, e) => HistoryWindow.Open("Apps"));
+            m.Items.Add("Wi-Fi heat check", null, (s, e) => HeatCheckWindow.Open());
+            m.Items.Add("Weekly report", null, (s, e) => Ui.Open(WeeklyReport.Build(Engine.I)));
             m.Items.Add("Open data folder", null, (s, e) => Ui.Open(Paths.Root));
             m.Items.Add("About", null, (s, e) => Dialogs.About());
             m.Items.Add("-");
             m.Items.Add("Exit", null, (s, e) => App.Quit());
             icon.ContextMenuStrip = m;
             icon.MouseClick += (s, e) => { if (e.Button == WF.MouseButtons.Left) App.Widget?.Toggle(); };
-            icon.BalloonTipClicked += (s, e) => { App.Widget?.SetExpanded(true); };
+            icon.BalloonTipClicked += (s, e) =>
+            {
+                if (openOnClick != null) { Ui.Open(openOnClick); openOnClick = null; }
+                else if (Engine.I.Cfg.Mini) App.Mini?.ShowMini();
+                else App.Widget?.SetExpanded(true);
+            };
         }
 
         /// <summary>Tray > DNS > preset: set it now (admin copy) or open the DNS panel to ask for permission.</summary>
@@ -237,8 +265,11 @@ namespace Ambaan
             App.TrayIcon?.Balloon("DNS set", p.Name + ": " + p.P4 + ", " + p.S4);
         }
 
-        public void Balloon(string title, string text)
+        string openOnClick;
+
+        public void Balloon(string title, string text, string openFile = null)
         {
+            openOnClick = openFile;
             try { icon.BalloonTipTitle = title; icon.BalloonTipText = text; icon.ShowBalloonTip(6000); } catch { }
         }
 

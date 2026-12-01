@@ -62,12 +62,21 @@ namespace Ambaan
             }
         }
 
-        static string FindClip(string prefix, string kind)
+        Func<string, string> find;   // file name -> path, for the chosen character
+
+        static Func<string, string> Finder(string ch)
+        {
+            if (!Characters.BuiltIn(ch) && Characters.Find(ch, "character.gif") != null) return n => Characters.Find(ch, n);
+            string prefix = ch == "Dhamu" ? "dhamu-" : "";
+            return n => Assets.Find(prefix + n);
+        }
+
+        string FindClip(string kind)
         {
             foreach (var n in ClipNames(kind))
                 foreach (var ext in new[] { "mp3", "wav", "m4a" })
                 {
-                    var f = Assets.Find(prefix + n + "." + ext);
+                    var f = find(n + "." + ext);
                     if (f != null) return f;
                 }
             return null;
@@ -77,12 +86,14 @@ namespace Ambaan
         {
             this.kind = kind; this.mac = mac;
             string ch = characterOverride ?? E.Cfg.Character;
-            string prefix = ch == "Dhamu" ? "dhamu-" : "";
+            if (!Characters.BuiltIn(ch) && Characters.Find(ch, "character.gif") == null) ch = "Ambaan";   // custom one was removed
+            find = Finder(ch);
 
             // picture: a per-alert GIF (timed to its voice) if there is one, else the character's main GIF
             string gifPath = null;
-            foreach (var n in ClipNames(kind)) { gifPath = Assets.Find(prefix + n + ".gif"); if (gifPath != null) break; }
-            if (gifPath == null) gifPath = Assets.Find(ch == "Dhamu" ? "dhamu.gif" : "new-device.gif") ?? Assets.Find("new-device.gif");
+            foreach (var n in ClipNames(kind)) { gifPath = find(n + ".gif"); if (gifPath != null) break; }
+            if (gifPath == null) gifPath = Characters.BuiltIn(ch) ? Assets.Find(ch == "Dhamu" ? "dhamu.gif" : "new-device.gif") : find("character.gif");
+            if (gifPath == null) gifPath = Assets.Find("new-device.gif");
             gif = GifFrames.Load(gifPath);
             Character.Source = gif?.Frames[0];
 
@@ -96,14 +107,14 @@ namespace Ambaan
             clock.Restart();
             frame.Start();
             autoClose.Stop(); autoClose.Start();
-            PlayVoice(prefix, kind);
+            PlayVoice(kind);
         }
 
-        void PlayVoice(string prefix, string kind)
+        void PlayVoice(string kind)
         {
             playing = false; env = null; voiceFallback = false;
             if (!E.Cfg.Voice || kind == "Ok" || E.Cfg.InQuietHours()) return;
-            string file = FindClip(prefix, kind);
+            string file = FindClip(kind);
             if (file == null) { System.Media.SystemSounds.Exclamation.Play(); return; }
             try
             {

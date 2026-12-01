@@ -135,6 +135,18 @@ namespace Ambaan
             return w;
         }
 
+        /// <summary>Long dialogs: scroll inside instead of running off the screen.</summary>
+        public static void Scrollable(StackPanel body)
+        {
+            var items = body.Children.Cast<UIElement>().ToList();
+            body.Children.Clear();
+            var inner = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
+            foreach (var i in items) inner.Children.Add(i);
+            var sv = new ScrollViewer { Content = inner, MaxHeight = Math.Max(300, SystemParameters.WorkArea.Height - 150), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, -10, 0) };
+            sv.Resources.Add(typeof(ScrollBar), new Style(typeof(ScrollBar), Res<Style>("SlimScroll")));
+            body.Children.Add(sv);
+        }
+
         public static void Info(string title, string text)
         {
             StackPanel body;

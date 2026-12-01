@@ -93,11 +93,12 @@ jobs:
             $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
             $bmp.Save("shots\$name.png"); $g.Dispose(); $bmp.Dispose()
           }
-          foreach ($v in 'widget', 'alert-new', 'alert-slow', 'settings', 'history', 'dns', 'network') {
+          foreach ($v in 'widget', 'alert-new', 'settings', 'dns', 'mini', 'apps', 'heat', 'character', 'report') {
             $arg = if ($v -eq 'widget') { '' } else { "--show=$v" }
             $p = Start-Process smoke\AmbaanWiFiGuard.exe -ArgumentList $arg -PassThru
             Start-Sleep -Seconds 14
             Shot $v
+            if ($v -eq 'report') { Get-ChildItem smoke\AmbaanWiFiGuard-data\Reports\WeeklyReport-*.html | Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName shots\weekly-report.html } }
             "$v : running=" + (-not $p.HasExited)
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2

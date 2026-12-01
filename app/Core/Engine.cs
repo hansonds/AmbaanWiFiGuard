@@ -13,7 +13,7 @@ namespace Ambaan
     {
         public double? Last; public DateTime? LastAt; public double? Usual;
         public List<double> Hist = new List<double>();
-        public bool Busy, Manual, PingBusy, WasSlow, PingWorked;
+        public bool Busy, Manual, PingBusy, WasSlow, PingWorked, Scheduled;
         public DateTime LastEarlyTest = DateTime.MinValue;
         public DateTime NextTest = DateTime.Now.AddMinutes(2), NextPing = DateTime.Now.AddSeconds(30), LastAlert = DateTime.MinValue;
         public int SlowCount;
@@ -44,6 +44,8 @@ namespace Ambaan
         DispatcherTimer timer; int tick;
         DateTime guardDue = DateTime.Now.AddSeconds(3); bool guardBusy;
         public string GuardStatus = "";
+        string lastNightHour = ""; DateTime ipDue = DateTime.Now.AddSeconds(20); bool ipBusy;
+        public string PublicIpNow, PublicLoc;
         public bool Running;
         public DateTime StartedAt = DateTime.Now;
 
@@ -61,7 +63,7 @@ namespace Ambaan
             Primary = NetUtil.GetPrimary();
             if (Primary != null) Watch.Prefix = Primary.Prefix24;
             SystemEvents.PowerModeChanged += OnPower;
-            NetworkChange.NetworkAddressChanged += (s, e) => { netChanged = true; guardDue = DateTime.Now.AddSeconds(4); };
+            NetworkChange.NetworkAddressChanged += (s, e) => { netChanged = true; guardDue = DateTime.Now.AddSeconds(4); ipDue = DateTime.Now.AddSeconds(15); };
             NetworkChange.NetworkAvailabilityChanged += (s, e) => { guardDue = DateTime.Now.AddSeconds(4); };
         }
 
@@ -70,6 +72,7 @@ namespace Ambaan
             if (Running) return;
             Running = true; StartedAt = DateTime.Now;
             Watch.Start();
+            if (Cfg.AppTraffic && DnsGuard.IsAdmin) Task.Run(() => AppTraffic.Start());
             timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += (s, e) => Tick();
             timer.Start();
@@ -78,7 +81,7 @@ namespace Ambaan
 
         public void Stop()
         {
-            try { timer?.Stop(); Watch.Stop(); Outages.Save(); Usage.Save(); } catch { }
+            try { timer?.Stop(); Watch.Stop(); Outages.Save(); Usage.Save(); AppTraffic.Stop(); } catch { }
         }
 
         void OnPower(object s, PowerModeChangedEventArgs e)
@@ -128,6 +131,15 @@ namespace Ambaan
             if (now >= dnsDue) { dnsDue = now.AddMinutes(10); RequestDns(); }
             if (now >= guardDue) { guardDue = now.AddMinutes(5); GuardCheck(false); }
             if (tick % 60 == 30) Safe("data limit", CheckDataLimit);
+            if (tick % 60 == 45) Safe("weekly report", CheckWeeklyReport);
+            if (tick % 3 == 0 && AppTraffic.Running) Safe("app traffic", AppTraffic.Flush);
+            if (now >= ipDue) { ipDue = now.AddMinutes(10); CheckPublicIp(); }
+            // night tests: one quiet speed test every hour inside the chosen window (no pop-ups)
+            if (Cfg.InNightWindow() && now.Minute >= 3 && !Speed.Busy)
+            {
+                string stamp = now.ToString("yyyyMMddHH");
+                if (stamp != lastNightHour) { lastNightHour = stamp; StartSpeedTest(false, true); }
+            }
             try { Changed?.Invoke(); } catch (Exception ex) { Log.Error("ui refresh", ex); }
         }
 
@@ -146,6 +158,41 @@ namespace Ambaan
             }
             catch (Exception ex) { Log.Error("dns guard", ex); }
             finally { guardBusy = false; }
+        }
+
+        async void CheckPublicIp()
+        {
+            if (ipBusy) return; ipBusy = true;
+            try
+            {
+                var d = await Task.Run(() => PublicIp.Trace());
+                string ip, loc;
+                if (!d.TryGetValue("ip", out ip) || string.IsNullOrEmpty(ip)) return;
+                d.TryGetValue("loc", out loc);
+                PublicIpNow = ip; PublicLoc = loc;
+                string last = Cfg.LastPublicIp;
+                if (ip == last) return;
+                PublicIp.Record(ip, loc);
+                Cfg.LastPublicIp = ip; Cfg.Save();
+                if (string.IsNullOrEmpty(last)) return;
+                Book.WriteAlert("Public IP changed", last + " -> " + ip + (loc != null ? " (" + loc + ")" : ""));
+                if (Cfg.PublicIpAlerts) RaiseBalloon("Your public IP changed", last + "  →  " + ip + (loc != null && loc != "IN" ? "   (" + loc + ": VPN?)" : "") + ". Update anything that uses your home IP (server allow-lists, port forwards).");
+            }
+            catch (Exception ex) { Log.Error("public ip", ex); }
+            finally { ipBusy = false; }
+        }
+
+        public event Action<string, string, string> ReportReady;   // title, text, file
+
+        void CheckWeeklyReport()
+        {
+            var now = DateTime.Now;
+            if (!Cfg.WeeklyReport || now.DayOfWeek != DayOfWeek.Monday || now.Hour < 9) return;
+            string week = now.ToString("yyyy-MM-dd");
+            if (Cfg.LastReportWeek == week) return;
+            Cfg.LastReportWeek = week; Cfg.Save();
+            string path = WeeklyReport.Build(this);
+            ReportReady?.Invoke("Your weekly Wi-Fi report is ready", "Click to open it: speed by hour, uptime, outages, data and events.", path);
         }
 
         void CheckDataLimit()
@@ -269,11 +316,11 @@ namespace Ambaan
 
         public int SpeedEvery => Math.Max(10, Cfg.SpeedEvery);
 
-        public async void StartSpeedTest(bool manual)
+        public async void StartSpeedTest(bool manual, bool scheduled = false)
         {
             var sp = Speed;
             if (sp.Busy) { if (manual) sp.Manual = true; return; }
-            sp.Busy = true; sp.Manual = manual;
+            sp.Busy = true; sp.Manual = manual; sp.Scheduled = scheduled && !manual;
             bool viaWifi = Wifi.Connected && (Primary == null || Primary.IsWifi);
             IPAddress bind = viaWifi && Primary != null ? Primary.Local : null;
             sp.Via = viaWifi ? "Wi-Fi" : "cable";
@@ -342,12 +389,20 @@ namespace Ambaan
             var sp = Speed; var now = DateTime.Now;
             if (r != null && r.Refused)
             {
+                sp.Scheduled = false;
                 if (sp.Manual) { sp.Manual = false; RaiseBalloon("Speed test", "The test server is busy. Try again in a minute."); }
                 sp.NextTest = now.AddMinutes(3);
                 return;
             }
             double? mbps = r != null && r.Ok ? r.Mbps : null;
             sp.Last = mbps; sp.LastAt = now;
+            if (sp.Scheduled)
+            {
+                // night test: just record it for the weekly report, never wake anyone up
+                sp.Scheduled = false;
+                SpeedHistory.Add(mbps, sp.PingAvg ?? NetMs, sp.Via + ", night test");
+                return;
+            }
             SpeedHistory.Add(mbps, sp.PingAvg ?? NetMs, sp.Via);
             double limit = Cfg.SlowMbps;
             bool isSlow = mbps == null || mbps < limit;
