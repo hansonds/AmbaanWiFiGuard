@@ -170,7 +170,7 @@ namespace Ambaan
         void PlaceNearWidget()
         {
             UpdateLayout();
-            double w = Width, h = ActualHeight > 0 ? ActualHeight : 380;
+            double w = Width, h = ActualHeight > 0 ? ActualHeight : 420;
             var wd = App.Widget;
             var c = E.Cfg;
             Rect wa;

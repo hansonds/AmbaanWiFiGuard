@@ -235,9 +235,11 @@ namespace Ambaan
         }
 
         // ---------- start at sign-in WITH admin rights, no UAC prompt (Task Scheduler) ----------
-        const string TaskName = "AmbaanWiFiGuard";
+        const string TaskName = "PhoenicxWiFiGuard";
 
         public static bool TaskExists() { return Code("schtasks.exe", "/Query /TN " + TaskName) == 0; }
+        public static bool OldTaskExists() { return Code("schtasks.exe", "/Query /TN " + Paths.OldId) == 0; }
+        public static void OldTaskDisable() { Run("schtasks.exe", "/Delete /TN " + Paths.OldId + " /F"); }
 
         public static void TaskEnable()
         {
@@ -246,7 +248,7 @@ namespace Ambaan
             string xml =
 "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
 "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
-"  <RegistrationInfo><Description>Ambaan WiFi Guard (with DNS Guard)</Description></RegistrationInfo>\r\n" +
+"  <RegistrationInfo><Description>Phoenicx WiFi Guard (with DNS Guard)</Description></RegistrationInfo>\r\n" +
 "  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>" + esc(user) + "</UserId></LogonTrigger></Triggers>\r\n" +
 "  <Principals><Principal id=\"Author\"><UserId>" + esc(user) + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\r\n" +
 "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>" +

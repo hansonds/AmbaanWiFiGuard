@@ -120,7 +120,7 @@ namespace Ambaan
             if (o.DownSince != null)
                 sp.Children.Add(Ui.Card(Ui.Text("Internet is down right now (since " + o.DownSince.Value.ToString("HH:mm") + "): " + o.Cause, 13, "#FF7B7B", true, true)));
             var lv = new StackPanel();
-            if (list.Count == 0) lv.Children.Add(Ui.Text("No outages recorded. Ambaan checks the internet every 10 seconds while your PC is on.", 12.5, "#A3ADBD", false, true));
+            if (list.Count == 0) lv.Children.Add(Ui.Text("No outages recorded. The app checks the internet every 10 seconds while your PC is on.", 12.5, "#A3ADBD", false, true));
             foreach (var x in list)
             {
                 var row = new Grid { Margin = new Thickness(0, 0, 0, 4) };
@@ -156,7 +156,7 @@ namespace Ambaan
             chart.Set(new ChartView.Series { Values = days.Select(d => (double?)(u.Day(d)[0] / 1e9)).ToArray(), Color = Ui.C("#4CC2FF") },
                       new ChartView.Series { Values = days.Select(d => (double?)(u.Day(d)[1] / 1e9)).ToArray(), Color = Ui.C("#A5B4FC") });
             sp.Children.Add(Ui.Card(chart));
-            var note = Ui.Text("GB per day, last 14 days. Blue: downloaded · Purple: uploaded. Counts THIS PC only (Wi-Fi + cable), while Ambaan is running.", 11, "#A3ADBD", false, true);
+            var note = Ui.Text("GB per day, last 14 days. Blue: downloaded · Purple: uploaded. Counts THIS PC only (Wi-Fi + cable), while the app is running.", 11, "#A3ADBD", false, true);
             note.Margin = new Thickness(2, 6, 0, 0); sp.Children.Add(note);
             return sp;
         }
@@ -249,7 +249,7 @@ namespace Ambaan
                 foreach (var h in hist) hp.Children.Add(Ui.Text(h["Timestamp"].Replace("T", "  ") + "    " + h["IP"] + (h.ContainsKey("Location") && h["Location"] != "" ? "  (" + h["Location"] + ")" : ""), 11.5, "#A3ADBD"));
                 sp.Children.Add(Ui.Card(hp, 8));
             }
-            var note = Ui.Text("Public IP and location come from Cloudflare (1.1.1.1/cdn-cgi/trace). If it shows another country, a VPN is on. Ambaan checks it every 10 minutes and tells you when it changes (Settings).", 11, "#A3ADBD", false, true);
+            var note = Ui.Text("Public IP and location come from Cloudflare (1.1.1.1/cdn-cgi/trace). If it shows another country, a VPN is on. The app checks it every 10 minutes and tells you when it changes (Settings).", 11, "#A3ADBD", false, true);
             note.Margin = new Thickness(2, 8, 0, 0); sp.Children.Add(note);
             sp.Children.Add(Ui.Buttons(Ui.Btn("Open router page", "#1FFFFFFF", () => { if (E.Primary != null) Ui.Open("http://" + E.Primary.Gateway); }),
                                        Ui.Btn("DNS settings", "#1FFFFFFF", Dialogs.DnsPanel),
@@ -259,7 +259,7 @@ namespace Ambaan
                 var d = new Dictionary<string, string>();
                 try
                 {
-                    var req = (HttpWebRequest)WebRequest.Create("https://1.1.1.1/cdn-cgi/trace"); req.Timeout = 8000; req.UserAgent = "AmbaanWiFiGuard";
+                    var req = (HttpWebRequest)WebRequest.Create("https://1.1.1.1/cdn-cgi/trace"); req.Timeout = 8000; req.UserAgent = "PhoenicxWiFiGuard";
                     using (var resp = req.GetResponse()) using (var rd = new StreamReader(resp.GetResponseStream()))
                         foreach (var line in rd.ReadToEnd().Split('\n')) { int i = line.IndexOf('='); if (i > 0) d[line.Substring(0, i)] = line.Substring(i + 1).Trim(); }
                 }

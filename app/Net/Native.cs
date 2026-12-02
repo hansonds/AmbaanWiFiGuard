@@ -53,7 +53,7 @@ namespace Ambaan
 
     public class WifiState
     {
-        public bool HasAdapter, Connected, LocationBlocked;
+        public bool HasAdapter, Connected, LocationBlocked, RadioOff;
         public string Ssid = "", Band = "", Name = "", Bssid = "", Gen = "";
         public int? Signal, Rssi;
         public int Channel;
@@ -64,6 +64,7 @@ namespace Ambaan
     {
         public string Ssid = "", Bssid = "", Band = "";
         public int Rssi, Quality, FreqMHz, Channel;
+        public double AgeSeconds = -1;   // how long ago the router's beacon was heard (-1 = unknown)
     }
 
     /// <summary>Windows Native Wi-Fi API: same numbers as "netsh wlan", but works in every Windows language.</summary>
@@ -106,15 +107,34 @@ namespace Ambaan
             return r;
         }
 
-        static string NameOf(Guid g)
+        static NetworkInterface NicOf(Guid g)
         {
             try
             {
                 string id = g.ToString("B");
-                var ni = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
-                return ni != null ? ni.Name : "Wi-Fi";
+                return NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
             }
-            catch { return "Wi-Fi"; }
+            catch { return null; }
+        }
+
+        static string NameOf(Guid g) { var ni = NicOf(g); return ni != null ? ni.Name : "Wi-Fi"; }
+
+        /// <summary>Wi-Fi switched off on this PC (software switch, airplane mode or a hardware key)?</summary>
+        static bool RadioOff(Guid g)
+        {
+            int size, vt; IntPtr data;
+            if (Native.WlanQueryInterface(H, ref g, 4, IntPtr.Zero, out size, out data, out vt) != 0) return false;   // radio_state
+            try
+            {
+                int n = Marshal.ReadInt32(data, 0);
+                for (int i = 0; i < Math.Min(n, 64); i++)
+                {
+                    int sw = Marshal.ReadInt32(data, 4 + i * 12 + 4), hw = Marshal.ReadInt32(data, 4 + i * 12 + 8);
+                    if (sw == 1 && hw == 1) return false;   // dot11_radio_state_on
+                }
+                return n > 0;
+            }
+            finally { Native.WlanFreeMemory(data); }
         }
 
         public static WifiState Current()
@@ -127,7 +147,13 @@ namespace Ambaan
                     var ifs = Interfaces();
                     w.HasAdapter = ifs.Count > 0;
                     var c = ifs.FirstOrDefault(i => i.State == 1);   // wlan_interface_state_connected
-                    if (c == null) { if (ifs.Count > 0) w.Name = NameOf(ifs[0].Guid); return w; }
+                    // Windows can still say "connected" a moment after the adapter went down: trust the adapter
+                    if (c != null) { var nic = NicOf(c.Guid); if (nic != null && nic.OperationalStatus != OperationalStatus.Up) c = null; }
+                    if (c == null)
+                    {
+                        if (ifs.Count > 0) { w.Name = NameOf(ifs[0].Guid); w.RadioOff = RadioOff(ifs[0].Guid); }
+                        return w;
+                    }
                     w.Connected = true; w.Name = NameOf(c.Guid); w.Ssid = "Wi-Fi";
                     var g = c.Guid;
                     int size, vt; IntPtr data;
@@ -196,6 +222,13 @@ namespace Ambaan
                     b.Rssi = Marshal.ReadInt32(e, 56);
                     b.Quality = Marshal.ReadInt32(e, 60);
                     b.FreqMHz = Marshal.ReadInt32(e, 92) / 1000;
+                    try
+                    {
+                        long host = Marshal.ReadInt64(e, 80);   // when the beacon was received (system time)
+                        var t = DateTime.FromFileTimeUtc(host);
+                        if (t.Year >= 2020 && t.Year < 2100) b.AgeSeconds = Math.Max(0, (DateTime.UtcNow - t).TotalSeconds);
+                    }
+                    catch { }
                     int f = b.FreqMHz;
                     if (f >= 2400 && f < 2500) { b.Band = "2.4 GHz"; b.Channel = f == 2484 ? 14 : (f - 2407) / 5; }
                     else if (f >= 5900 && f < 7200) { b.Band = "6 GHz"; b.Channel = (f - 5950) / 5; }

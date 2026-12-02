@@ -19,7 +19,7 @@ namespace Ambaan
             try
             {
                 var req = (HttpWebRequest)WebRequest.Create("https://1.1.1.1/cdn-cgi/trace");
-                req.Timeout = 8000; req.ReadWriteTimeout = 8000; req.UserAgent = "AmbaanWiFiGuard/" + Paths.Version;
+                req.Timeout = 8000; req.ReadWriteTimeout = 8000; req.UserAgent = "PhoenicxWiFiGuard/" + Paths.Version;
                 using (var resp = req.GetResponse())
                 using (var r = new StreamReader(resp.GetResponseStream()))
                     foreach (var line in r.ReadToEnd().Split('\n'))
@@ -222,14 +222,14 @@ namespace Ambaan
             var apps = AppTraffic.Totals(7).Take(8).ToList();
 
             var sb = new StringBuilder();
-            sb.Append("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Ambaan weekly Wi-Fi report</title><style>");
+            sb.Append("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Phoenicx weekly Wi-Fi report</title><style>");
             sb.Append("body{margin:0;background:#0f141c;color:#eef2f7;font:14px/1.5 'Segoe UI',Arial,sans-serif}main{max-width:980px;margin:auto;padding:28px}");
             sb.Append("h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 12px}.sub{color:#9aa6b6;font-size:12px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}");
             sb.Append(".card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:16px;margin-bottom:14px}.k{color:#9aa6b6;font-size:11px;text-transform:uppercase;letter-spacing:.6px}.v{font-size:24px;font-weight:600}");
             sb.Append(".bars{display:flex;align-items:flex-end;gap:4px;height:170px;padding-top:10px}.bar{flex:1;background:#4cc2ff;border-radius:4px 4px 0 0;min-height:2px;position:relative}.bar.slow{background:#ff7b7b}.bar.none{background:rgba(255,255,255,.08)}");
             sb.Append(".hours{display:flex;gap:4px;font-size:10px;color:#9aa6b6}.hours span{flex:1;text-align:center}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.07);text-align:left}th{color:#9aa6b6;font-weight:600;font-size:11px;text-transform:uppercase}");
             sb.Append("@media(max-width:700px){.grid{grid-template-columns:1fr 1fr}}</style></head><body><main>");
-            sb.Append("<h1>Weekly Wi-Fi report</h1><div class='sub'>" + H(from.ToString("dd MMM yyyy")) + " to " + H(now.ToString("dd MMM yyyy HH:mm")) + " · Ambaan WiFi Guard · phoenicx.org</div>");
+            sb.Append("<h1>Weekly Wi-Fi report</h1><div class='sub'>" + H(from.ToString("dd MMM yyyy")) + " to " + H(now.ToString("dd MMM yyyy HH:mm")) + " · Phoenicx WiFi Guard · phoenicx.org</div>");
             Func<double?, string> pct = v => v != null ? v.Value.ToString("0.0") + "%" : "-";
             sb.Append("<div class='grid'>");
             sb.Append("<div class='card'><div class='k'>Average speed</div><div class='v'>" + (good.Count > 0 ? good.Average(p => p.Down.Value).ToString("0.0") + " Mbps" : "-") + "</div><div class='sub'>" + pts.Count + " tests</div></div>");

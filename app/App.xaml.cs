@@ -46,6 +46,7 @@ namespace Ambaan
                         // uninstall: put DNS back to automatic if DNS Guard had set it, remove the sign-in task and the Run entry
                         if (c.DnsGuard) DnsGuard.Reset();
                         if (DnsGuard.TaskExists()) DnsGuard.TaskDisable();
+                        if (DnsGuard.OldTaskExists()) DnsGuard.OldTaskDisable();
                         AutoStart.Apply(false);
                     }
                     else
@@ -66,20 +67,36 @@ namespace Ambaan
             var until = DateTime.Now.AddSeconds(has("elevated-start") ? 20 : 0);   // restarting with admin rights: wait for the old copy to close
             while (true)
             {
-                try { mutex = new Mutex(true, @"Local\AmbaanWiFiGuard.App", out created, ms); } catch (UnauthorizedAccessException) { created = false; }
+                try { mutex = new Mutex(true, @"Local\PhoenicxWiFiGuard.App", out created, ms); } catch (UnauthorizedAccessException) { created = false; }
                 if (created || DateTime.Now >= until) break;
                 try { mutex?.Dispose(); } catch { }
                 Thread.Sleep(500);
             }
             if (!created)
             {
-                try { EventWaitHandle.OpenExisting(analyzer ? @"Local\AmbaanWiFiGuard.Test" : @"Local\AmbaanWiFiGuard.Show").Set(); } catch { }
+                try { EventWaitHandle.OpenExisting(analyzer ? @"Local\PhoenicxWiFiGuard.Test" : @"Local\PhoenicxWiFiGuard.Show").Set(); } catch { }
                 Shutdown(); return;
             }
             bool cr;
-            var showEvt = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\AmbaanWiFiGuard.Show", out cr, es);
-            var testEvt = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\AmbaanWiFiGuard.Test", out cr, es);
+            var showEvt = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PhoenicxWiFiGuard.Show", out cr, es);
+            var testEvt = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PhoenicxWiFiGuard.Test", out cr, es);
 
+
+            // the old-named version (Ambaan WiFi Guard) may still be running: this one replaces it
+            try
+            {
+                bool hadOld = false;
+                foreach (var p in System.Diagnostics.Process.GetProcessesByName(Paths.OldId))
+                    try { hadOld = true; p.Kill(); p.WaitForExit(3000); } catch { } finally { p.Dispose(); }
+                // installer could not remove the old program folder while the old (admin) copy was running
+                string oldDir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Ambaan WiFi Guard");
+                if (System.IO.Directory.Exists(oldDir) && !oldDir.Equals(Paths.ExeDir, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (hadOld) Thread.Sleep(500);
+                    try { System.IO.Directory.Delete(oldDir, true); } catch { }
+                }
+            }
+            catch { }
 
             Paths.Init();
             Log.Write("start " + Paths.Version + (Paths.Portable ? " (portable)" : "") + (atLogin ? " at login" : "") + (DnsGuard.IsAdmin ? " (admin)" : ""));
@@ -89,9 +106,9 @@ namespace Ambaan
             {
                 try { mutex.ReleaseMutex(); mutex.Dispose(); showEvt.Dispose(); testEvt.Dispose(); } catch { }
                 if (DnsGuard.TaskRun()) { Log.Write("handed over to the admin task"); Shutdown(); return; }
-                bool c2; mutex = new Mutex(true, @"Local\AmbaanWiFiGuard.App", out c2, ms);
-                showEvt = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\AmbaanWiFiGuard.Show", out cr, es);
-                testEvt = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\AmbaanWiFiGuard.Test", out cr, es);
+                bool c2; mutex = new Mutex(true, @"Local\PhoenicxWiFiGuard.App", out c2, ms);
+                showEvt = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PhoenicxWiFiGuard.Show", out cr, es);
+                testEvt = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PhoenicxWiFiGuard.Test", out cr, es);
             }
             new Thread(() =>
             {
@@ -123,7 +140,7 @@ namespace Ambaan
             if (!Engine.I.Cfg.AutoStartAsked)
             {
                 Engine.I.Cfg.AutoStartAsked = true; Engine.I.Cfg.Save();
-                TrayIcon.Balloon("Ambaan will start with Windows", "You can turn this off in Settings (the gear icon on the widget).");
+                TrayIcon.Balloon("Phoenicx WiFi Guard will start with Windows", "You can turn this off in Settings (the gear icon on the widget).");
             }
 
             if (atLogin)
@@ -134,7 +151,7 @@ namespace Ambaan
                 t.Start();
             }
             else Engine.I.Start();
-            if (has("elevated-start")) { Engine.I.GuardCheck(true); TrayIcon.Balloon("DNS Guard is on", Engine.I.Cfg.DnsPreset + " is set and Ambaan keeps it that way. From now on it starts with admin rights at sign-in, no prompts."); }
+            if (has("elevated-start")) { Engine.I.GuardCheck(true); TrayIcon.Balloon("DNS Guard is on", Engine.I.Cfg.DnsPreset + " is set and Phoenicx WiFi Guard keeps it that way. From now on it starts with admin rights at sign-in, no prompts."); }
 
             if (analyzer) FullTestWindow.Open();
 
@@ -191,8 +208,8 @@ namespace Ambaan
 
         public Tray()
         {
-            icon = new WF.NotifyIcon { Text = "Ambaan WiFi Guard - Ctrl+Alt+W to show/hide", Visible = true };
-            try { using (var s = Assets.Open("assets/ambaan.ico")) icon.Icon = new System.Drawing.Icon(s, WF.SystemInformation.SmallIconSize); }
+            icon = new WF.NotifyIcon { Text = "Phoenicx WiFi Guard - Ctrl+Alt+W to show/hide", Visible = true };
+            try { using (var s = Assets.Open("assets/app.ico")) icon.Icon = new System.Drawing.Icon(s, WF.SystemInformation.SmallIconSize); }
             catch { icon.Icon = System.Drawing.SystemIcons.Information; }
             var m = new WF.ContextMenuStrip();
             m.Items.Add("Show / hide   (Ctrl+Alt+W)", null, (s, e) => App.Widget?.Toggle());

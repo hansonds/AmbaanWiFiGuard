@@ -1,7 +1,7 @@
 <Window x:Class="Ambaan.AlertWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Ambaan alert" Width="290" SizeToContent="Height"
+        Title="Phoenicx WiFi Guard alert" Width="290" SizeToContent="Height"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
         FontFamily="Segoe UI Variable Text, Segoe UI" Foreground="{StaticResource Text}" UseLayoutRounding="True">
@@ -13,7 +13,7 @@
             </TransformGroup>
         </Grid.RenderTransform>
         <!-- card -->
-        <Border x:Name="Card" Style="{StaticResource GlassShell}" Background="{StaticResource GlassFillSolid}" Margin="8,150,8,10">
+        <Border x:Name="Card" Style="{StaticResource GlassShell}" Background="{StaticResource GlassFillSolid}" Margin="8,192,8,10">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="22" Opacity="0.55" ShadowDepth="3" Color="Black"/>
             </Border.Effect>
@@ -33,7 +33,7 @@
             </Grid>
         </Border>
         <!-- the character stands on the card -->
-        <Image x:Name="Character" Width="200" Height="190" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,0,0,0"
+        <Image x:Name="Character" Width="200" Height="190" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,42,0,0"
                RenderOptions.BitmapScalingMode="HighQuality" RenderTransformOrigin="0.5,1" IsHitTestVisible="False">
             <Image.RenderTransform>
                 <TransformGroup>

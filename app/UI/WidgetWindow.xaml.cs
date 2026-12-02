@@ -22,7 +22,7 @@ namespace Ambaan
         public WidgetWindow()
         {
             InitializeComponent();
-            Logo.Source = Ui.AppIcon;
+            Logo.Source = Ui.Logo;
             Icon = Ui.AppIcon;
             DrawGauge(0);
             Traffic.ShowAxis = false; Traffic.Empty = "";
@@ -111,14 +111,14 @@ namespace Ambaan
             new WindowInteropHelper(this).EnsureHandle();   // raises SourceInitialized: hotkey + glass get set up
         }
 
-        /// <summary>X keeps Ambaan running in the tray (alerts keep working). Exit is in the tray menu.</summary>
+        /// <summary>X keeps the app running in the tray (alerts keep working). Exit is in the tray menu.</summary>
         public void HideToTray()
         {
             HideWidget();
             if (!E.Cfg.TrayHintShown)
             {
                 E.Cfg.TrayHintShown = true; E.Cfg.Save();
-                App.TrayIcon?.Balloon("Ambaan is still watching", "It keeps running in the tray. Click the tray icon or press Ctrl+Alt+W to open it. To quit, right-click the icon > Exit.");
+                App.TrayIcon?.Balloon("Phoenicx WiFi Guard is still watching", "It keeps running in the tray. Click the tray icon or press Ctrl+Alt+W to open it. To quit, right-click the icon > Exit.");
             }
         }
 
@@ -224,12 +224,17 @@ namespace Ambaan
             try
             {
                 var w = E.Wifi;
-                int sig = w.Signal ?? 0;
+                bool lost = w.Connected && E.WifiLost;
+                int sig = lost ? 0 : w.Signal ?? 0;
+                bool cable = E.Primary != null && !E.Primary.IsWifi;
                 DrawGauge(w.Connected ? sig : 0);
-                GaugeText.Text = w.Connected ? (w.Signal != null ? sig + "%" : "on") : (E.Primary != null ? "LAN" : "off");
-                GaugeSub.Text = w.Connected ? "signal" : (E.Primary != null ? "cable" : "offline");
-                Ssid.Text = w.Connected ? (w.LocationBlocked ? "Wi-Fi (name hidden)" : w.Ssid) : (E.Primary != null ? "Wired network" : "Not connected");
-                BandText.Text = w.Connected ? string.Join("  ·  ", new[] { w.Band, w.Channel > 0 ? "ch " + w.Channel : "", w.Gen, w.Rx > 0 ? w.Rx.ToString("0") + " Mbps link" : "" }.Where(x => x != "")) : (w.HasAdapter ? "Wi-Fi not connected" : "");
+                GaugeText.Text = lost ? "0%" : w.Connected ? (w.Signal != null ? sig + "%" : "on") : (cable ? "LAN" : "off");
+                GaugeSub.Text = lost ? "no signal" : w.Connected ? "signal" : (cable ? "cable" : "offline");
+                GaugeText.Foreground = lost ? Ui.B("#FF7B7B") : Ui.Res<Brush>("Text");
+                Ssid.Text = w.Connected ? (w.LocationBlocked ? "Wi-Fi (name hidden)" : w.Ssid) : cable ? "Wired network" : w.RadioOff ? "Wi-Fi is off" : "Not connected";
+                BandText.Text = lost ? "Router is off or out of range"
+                    : w.Connected ? string.Join("  ·  ", new[] { w.Band, w.Channel > 0 ? "ch " + w.Channel : "", w.Gen, w.Rx > 0 ? w.Rx.ToString("0") + " Mbps link" : "" }.Where(x => x != ""))
+                    : w.RadioOff ? "Turned off on this PC" : (w.HasAdapter ? "Wi-Fi not connected" : "");
                 DownText.Text = E.Down.ToString(E.Down >= 100 ? "0" : "0.0");
                 UpText.Text = E.Up.ToString(E.Up >= 100 ? "0" : "0.0");
 

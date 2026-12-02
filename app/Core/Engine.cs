@@ -36,6 +36,9 @@ namespace Ambaan
         public readonly List<double> DownHist = new List<double>(), UpHist = new List<double>();
         Dictionary<string, long[]> lastCounters; DateTime lastCountersAt;
         public int? RouterMs, NetMs;
+        /// <summary>Windows still says "connected", but the router is silent and no longer heard in a fresh scan: router off / out of range.</summary>
+        public bool WifiLost;
+        int routerFails; DateTime lostCheckDue = DateTime.MinValue; bool lostBusy;
         bool routerBusy, netBusy, wifiBusy, netChanged;
         public DnsResult Dns; public bool DnsBusy; DateTime dnsDue = DateTime.MinValue;
         public bool Scanning; DateTime scanDue = DateTime.MinValue;
@@ -259,8 +262,29 @@ namespace Ambaan
                 var ms = await NetUtil.PingMs(gw, 400);
                 if (ms == null && gw != null) ms = await NetUtil.TcpMs(gw, 80, 400) ?? await NetUtil.TcpMs(gw, 443, 400);
                 RouterMs = ms;
+                if (ms != null) { routerFails = 0; WifiLost = false; }
+                else if (Wifi.Connected) { routerFails++; if (routerFails >= 3 && DateTime.Now >= lostCheckDue) CheckWifiLost(); }
+                if (!Wifi.Connected) WifiLost = false;
             }
             finally { routerBusy = false; }
+        }
+
+        async void CheckWifiLost()
+        {
+            if (lostBusy) return; lostBusy = true;
+            lostCheckDue = DateTime.Now.AddSeconds(20);
+            try
+            {
+                string bssid = Wifi.Bssid, ssid = Wifi.Ssid;
+                bool blocked = false;
+                var nets = await Task.Run(() => WlanApi.Scan(true, out blocked));
+                if (blocked) return;   // Windows hides scans (Location off): can't tell, so don't guess
+                bool heard = nets.Any(n => (bssid != "" ? n.Bssid == bssid : n.Ssid == ssid) && (n.AgeSeconds < 0 || n.AgeSeconds < 25));
+                if (RouterMs == null && Wifi.Connected) WifiLost = !heard;
+                if (WifiLost) Log.Write("Wi-Fi signal lost: router silent and not heard in a fresh scan");
+            }
+            catch (Exception ex) { Log.Error("wifi lost check", ex); }
+            finally { lostBusy = false; }
         }
 
         async void PingInternet()
@@ -272,8 +296,10 @@ namespace Ambaan
                 if (ms == null) ms = await NetUtil.PingMs("8.8.8.8", 800);
                 if (ms == null) ms = await NetUtil.TcpMs("1.1.1.1", 443, 1500) ?? await NetUtil.TcpMs("8.8.8.8", 443, 1500);
                 NetMs = ms;
-                bool linkUp = Wifi.Connected || Primary != null;
-                string msg = linkUp || Outages.DownSince != null ? Outages.Check(ms != null, RouterMs != null, linkUp) : null;
+                bool linkUp = Wifi.Connected || (Primary != null && !Primary.IsWifi);   // router off with Wi-Fi still "connected" -> "Router not answering"
+                // Wi-Fi switched off on this PC (or airplane mode) with no cable: that's a choice, not an outage
+                bool chosenOffline = !Wifi.Connected && Wifi.RadioOff && (Primary == null || Primary.IsWifi);
+                string msg = !chosenOffline || Outages.DownSince != null ? Outages.Check(ms != null, RouterMs != null, linkUp) : null;
                 if (msg != null)
                 {
                     Book.WriteAlert(ms == null ? "Internet down" : "Internet back", msg);

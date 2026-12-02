@@ -30,7 +30,7 @@ namespace Ambaan
                 {
                     var req = (HttpWebRequest)WebRequest.Create("https://speed.cloudflare.com/__down?bytes=" + size + "&r=" + Guid.NewGuid().ToString("N"));
                     req.Timeout = maxSeconds * 1000; req.ReadWriteTimeout = maxSeconds * 1000;
-                    req.UserAgent = "AmbaanWiFiGuard/" + Paths.Version; req.KeepAlive = false;
+                    req.UserAgent = "PhoenicxWiFiGuard/" + Paths.Version; req.KeepAlive = false;
                     req.ServicePoint.BindIPEndPointDelegate = (sp, remote, retry) =>
                         bind != null && remote.AddressFamily == AddressFamily.InterNetwork && retry < 2 ? new IPEndPoint(bind, 0) : null;
                     var sw = Stopwatch.StartNew();
@@ -70,7 +70,7 @@ namespace Ambaan
                 var payload = new byte[bytes]; new Random().NextBytes(payload);
                 var req = (HttpWebRequest)WebRequest.Create("https://speed.cloudflare.com/__up");
                 req.Method = "POST"; req.ContentType = "application/octet-stream"; req.Timeout = 60000; req.ReadWriteTimeout = 60000;
-                req.UserAgent = "AmbaanWiFiGuard/" + Paths.Version; req.ContentLength = payload.Length;
+                req.UserAgent = "PhoenicxWiFiGuard/" + Paths.Version; req.ContentLength = payload.Length;
                 var sw = Stopwatch.StartNew();
                 using (var s = req.GetRequestStream()) s.Write(payload, 0, payload.Length);
                 using (var resp = req.GetResponse()) { }

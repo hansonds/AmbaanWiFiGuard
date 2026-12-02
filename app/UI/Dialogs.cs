@@ -62,7 +62,7 @@ namespace Ambaan
                 "This PC cannot remove devices from Wi-Fi. Only the router can.");
         }
 
-        /// <summary>DNS Guard (SilentDNS inside Ambaan): presets, custom IPv4/IPv6, encrypted DNS, keep-it-set, benchmark.</summary>
+        /// <summary>DNS Guard (SilentDNS inside the app): presets, custom IPv4/IPv6, encrypted DNS, keep-it-set, benchmark.</summary>
         public static void DnsPanel()
         {
             var c = E.Cfg;
@@ -143,7 +143,7 @@ namespace Ambaan
                 }
                 else if (c.DnsGuard)
                 {
-                    // DNS Guard needs Ambaan itself to run with admin rights: restart it that way (one prompt; after that it starts so at sign-in)
+                    // DNS Guard needs the app itself to run with admin rights: restart it that way (one prompt; after that it starts so at sign-in)
                     msg.Text = "Windows will ask for permission...";
                     if (DnsGuard.RunElevated("--elevated-start", false)) { w.Close(); App.Quit(); }
                     else { c.DnsGuard = false; c.Save(); guard.IsChecked = false; msg.Text = "Administrator permission was not given, so nothing changed."; }
@@ -208,7 +208,7 @@ namespace Ambaan
             var row = Ui.Buttons(bench, flush); row.Margin = new Thickness(0, 8, 0, 0);
             body.Children.Add(row);
             body.Children.Add(results);
-            var note = Ui.Text("Changing DNS needs administrator permission. With DNS Guard on, Ambaan restarts with admin rights once, and from then on starts that way at sign-in with no prompts. Check it works at 1.1.1.1/help. In Chrome or Edge set \"Use secure DNS\" to \"With your current service provider\".", 11, "#A3ADBD", false, true);
+            var note = Ui.Text("Changing DNS needs administrator permission. With DNS Guard on, the app restarts with admin rights once, and from then on starts that way at sign-in with no prompts. Check it works at 1.1.1.1/help. In Chrome or Edge set \"Use secure DNS\" to \"With your current service provider\".", 11, "#A3ADBD", false, true);
             note.Margin = new Thickness(0, 10, 0, 0);
             body.Children.Add(note);
             Ui.Scrollable(body);
@@ -219,7 +219,7 @@ namespace Ambaan
         {
             StackPanel body;
             var w = Ui.Dialog("About", 420, out body);
-            body.Children.Add(new Image { Source = Ui.AppIcon, Width = 72, Height = 72, Margin = new Thickness(0, 0, 0, 8) });
+            body.Children.Add(new Image { Source = Ui.Logo, Width = 120, Height = 120, Margin = new Thickness(0, 0, 0, 8) });
             var t = Ui.Text(Paths.AppName + "  " + Paths.Version, 16, null, true); t.HorizontalAlignment = HorizontalAlignment.Center; body.Children.Add(t);
             var by = Ui.Text("Made by Phoenicx · phoenicx.org", 12.5, "#4CC2FF"); by.HorizontalAlignment = HorizontalAlignment.Center; by.Cursor = System.Windows.Input.Cursors.Hand;
             by.MouseLeftButtonUp += (s, e) => Ui.Open("https://phoenicx.org");
@@ -255,7 +255,7 @@ namespace Ambaan
             try
             {
                 var req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/hansonds/AmbaanWiFiGuard/releases/latest");
-                req.UserAgent = "AmbaanWiFiGuard/" + Paths.Version; req.Timeout = 10000;
+                req.UserAgent = "PhoenicxWiFiGuard/" + Paths.Version; req.Timeout = 10000;
                 using (var resp = req.GetResponse())
                 using (var r = new System.IO.StreamReader(resp.GetResponseStream()))
                 {
@@ -283,7 +283,7 @@ namespace Ambaan
             if (open != null) { open.Activate(); return; }
             var c = E.Cfg;
             StackPanel body;
-            var w = Ui.Dialog("Ambaan settings", 470, out body);
+            var w = Ui.Dialog("Settings", 470, out body);
             open = w; w.Closed += (s, e) => open = null;
 
             body.Children.Add(Ui.Label("Speed alerts"));
@@ -298,7 +298,7 @@ namespace Ambaan
             int mi = Array.IndexOf(mins, c.SpeedEvery); if (mi < 0) mi = 1;
             var every = Ui.Combo(mins.Select(m => m + " minutes"), mi);
             body.Children.Add(Ui.Row(Ui.Text("Check speed every"), every));
-            var hint = Ui.Text("Between the two numbers Ambaan stays quiet. Each check downloads a small 5 MB file.", 11, "#A3ADBD", false, true);
+            var hint = Ui.Text("Between the two numbers it stays quiet. Each check downloads a small 5 MB file.", 11, "#A3ADBD", false, true);
             hint.Margin = new Thickness(0, 6, 0, 0); body.Children.Add(hint);
 
             var h2 = Ui.Label("Character and sound"); h2.Margin = new Thickness(0, 16, 0, 4); body.Children.Add(h2);
@@ -325,7 +325,7 @@ namespace Ambaan
             body.Children.Add(Ui.Row(Ui.Text("From"), qRow, 6));
 
             var h3 = Ui.Label("General"); h3.Margin = new Thickness(0, 16, 0, 4); body.Children.Add(h3);
-            var auto = Ui.Check("Start Ambaan when Windows starts", c.AutoStart); body.Children.Add(auto);
+            var auto = Ui.Check("Start Phoenicx WiFi Guard when Windows starts", c.AutoStart); body.Children.Add(auto);
             var all = Ui.Check("Alert when my named devices reconnect too", c.AlertAll); body.Children.Add(all);
             var outage = Ui.Check("Tell me when the internet goes down / comes back", c.OutageAlerts); body.Children.Add(outage);
             var glass = Ui.Check("Glass effect (blur behind the widget)", c.Glass); body.Children.Add(glass);
@@ -382,9 +382,9 @@ namespace Ambaan
                 }),
                 Ui.Btn("Cancel", "#1FFFFFFF", () => w.Close())));
             var links = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
-            var about = new Button { Content = "About Ambaan · phoenicx.org", Style = Ui.Res<Style>("LinkBtn") };
+            var about = new Button { Content = "About · phoenicx.org", Style = Ui.Res<Style>("LinkBtn") };
             about.Click += (s, e) => Dialogs.About();
-            var exit = new Button { Content = "Exit Ambaan", Style = Ui.Res<Style>("LinkBtn"), Foreground = Ui.B("#FF7B7B") };
+            var exit = new Button { Content = "Exit Phoenicx WiFi Guard", Style = Ui.Res<Style>("LinkBtn"), Foreground = Ui.B("#FF7B7B") };
             exit.Click += (s, e) => { w.Close(); App.Quit(); };
             links.Children.Add(about); links.Children.Add(exit);
             body.Children.Add(links);

@@ -22,13 +22,13 @@ namespace Ambaan
 
         public MiniWindow()
         {
-            Title = "Ambaan mini"; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
+            Title = "Phoenicx WiFi Guard mini"; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
             ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true; ShowActivated = false; SizeToContent = SizeToContent.WidthAndHeight;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground = Ui.B("#F2F5F9"); UseLayoutRounding = true; Opacity = 0;
             Icon = Ui.AppIcon;
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(dot);
-            row.Children.Add(new Image { Source = Ui.AppIcon, Width = 16, Height = 16, Margin = new Thickness(0, 0, 8, 0) });
+            var lg = new Image { Source = Ui.Logo, Width = 16, Height = 16, Margin = new Thickness(0, 0, 8, 0) }; RenderOptions.SetBitmapScalingMode(lg, BitmapScalingMode.HighQuality); row.Children.Add(lg);
             row.Children.Add(sig);
             row.Children.Add(Sep());
             row.Children.Add(new TextBlock { Text = "↓", FontSize = 13, Foreground = Ui.B("#4CC2FF"), Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center });
@@ -97,7 +97,8 @@ namespace Ambaan
         {
             if (!Shown) return;
             var w = E.Wifi;
-            sig.Text = w.Connected ? (w.Signal != null ? w.Signal + "%" : "Wi-Fi") : (E.Primary != null ? "LAN" : "offline");
+            bool cable = E.Primary != null && !E.Primary.IsWifi;
+            sig.Text = w.Connected ? (E.WifiLost ? "no signal" : w.Signal != null ? w.Signal + "%" : "Wi-Fi") : cable ? "LAN" : w.RadioOff ? "Wi-Fi off" : "offline";
             down.Text = E.Down.ToString(E.Down >= 100 ? "0" : "0.0");
             up.Text = E.Up.ToString(E.Up >= 100 ? "0" : "0.0");
             ping.Text = E.NetMs != null ? E.NetMs + " ms" : "-- ms";

@@ -36,10 +36,31 @@ namespace Ambaan
             {
                 if (icon == null)
                 {
-                    try { using (var s = Assets.Open("assets/ambaan.ico")) { var d = new IconBitmapDecoder(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad); icon = d.Frames.OrderByDescending(f => f.PixelWidth).First(); } }
+                    try { using (var s = Assets.Open("assets/app.ico")) { var d = new IconBitmapDecoder(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad); icon = d.Frames.OrderByDescending(f => f.PixelWidth).First(); } }
                     catch { }
                 }
                 return icon;
+            }
+        }
+
+        static ImageSource logo;
+        /// <summary>The big logo (About, title bar).</summary>
+        public static ImageSource Logo
+        {
+            get
+            {
+                if (logo == null)
+                {
+                    try
+                    {
+                        using (var s = Assets.Open("assets/logo.png"))
+                        {
+                            var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.StreamSource = s; b.EndInit(); b.Freeze(); logo = b;
+                        }
+                    }
+                    catch { logo = AppIcon; }
+                }
+                return logo;
             }
         }
 
@@ -123,8 +144,8 @@ namespace Ambaan
             var close = new Button { Content = "", Style = Res<Style>("IconBtn"), ToolTip = "Close" };
             close.Click += (s, e) => w.Close();
             DockPanel.SetDock(close, Dock.Right); head.Children.Add(close);
-            var logo = new Image { Source = AppIcon, Width = 18, Height = 18, Margin = new Thickness(0, 0, 8, 0) };
-            head.Children.Add(logo);
+            var logoImg = new Image { Source = Logo, Width = 18, Height = 18, Margin = new Thickness(0, 0, 8, 0) };
+            RenderOptions.SetBitmapScalingMode(logoImg, BitmapScalingMode.HighQuality); head.Children.Add(logoImg);
             head.Children.Add(Text(title, 15, null, true));
             head.MouseLeftButtonDown += (s, e) => { try { w.DragMove(); } catch { } };
             body = new StackPanel();

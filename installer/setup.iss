@@ -1,9 +1,9 @@
 ; Inno Setup script - built by GitHub Actions. Values are passed in with /D from the workflow.
 #ifndef AppName
-  #define AppName "Ambaan WiFi Guard"
+  #define AppName "Phoenicx WiFi Guard"
 #endif
 #ifndef AppId
-  #define AppId "AmbaanWiFiGuard"
+  #define AppId "PhoenicxWiFiGuard"
 #endif
 #ifndef AppVersion
   #define AppVersion "2.0.0"
@@ -27,7 +27,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
 OutputBaseFilename={#AppId}-Setup-{#AppVersion}
-SetupIconFile=..\app\Assets\ambaan.ico
+SetupIconFile=..\app\Assets\app.ico
 UninstallDisplayIcon={app}\{#AppId}.exe
 Compression=lzma2
 SolidCompression=yes
@@ -56,10 +56,12 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppId}.exe"; Tasks: desktop
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#AppId}"; Flags: uninsdeletevalue dontcreatekey
 
 [Run]
-Filename: "{app}\{#AppId}.exe"; Description: "Start {#AppName} now"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppId}.exe"; Description: "Start {#AppName} now"; Flags: nowait postinstall skipifsilent; Check: not OldNeedsAdmin
+; moving from "Ambaan WiFi Guard" with DNS Guard / per-app data on: start once with admin rights so it can take over the sign-in task
+Filename: "{app}\{#AppId}.exe"; Parameters: "--elevated-start"; Description: "Start {#AppName} now"; Verb: "runas"; Flags: shellexec nowait postinstall skipifsilent; Check: OldNeedsAdmin
 
 [UninstallDelete]
-Type: files; Name: "{userstartup}\Ambaan WiFi Guard.lnk"
+Type: files; Name: "{userstartup}\Phoenicx WiFi Guard.lnk"
 
 [Code]
 // Close a running Ambaan first (new EXE, or the old PowerShell widget), so its files can be replaced / removed.
@@ -72,9 +74,32 @@ begin
     '', SW_HIDE, ewWaitUntilTerminated, R);
 end;
 
+var OldTask: Boolean;
+
+function OldNeedsAdmin(): Boolean;
+begin
+  Result := OldTask;
+end;
+
+// The app used to be "Ambaan WiFi Guard": remove that install (its data folder is moved over by the app itself)
+procedure RemoveOldInstall();
+var R: Integer; OldDir: String;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM AmbaanWiFiGuard.exe', '', SW_HIDE, ewWaitUntilTerminated, R);
+  OldTask := Exec(ExpandConstant('{sys}\schtasks.exe'), '/Query /TN AmbaanWiFiGuard', '', SW_HIDE, ewWaitUntilTerminated, R) and (R = 0);
+  OldDir := ExpandConstant('{localappdata}\Programs\Ambaan WiFi Guard');
+  if DirExists(OldDir) then DelTree(OldDir, True, True, True);
+  DelTree(ExpandConstant('{userprograms}\Ambaan WiFi Guard'), True, True, True);
+  DeleteFile(ExpandConstant('{userdesktop}\Ambaan WiFi Guard.lnk'));
+  DeleteFile(ExpandConstant('{userstartup}\Ambaan WiFi Guard.lnk'));
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\AmbaanWiFiGuard_is1');
+  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AmbaanWiFiGuard');
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   CloseRunningApp();
+  RemoveOldInstall();
   Result := '';
 end;
 

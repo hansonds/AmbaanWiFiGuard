@@ -1,4 +1,4 @@
-# Ambaan WiFi Guard
+# Phoenicx WiFi Guard
 
 A Windows Wi-Fi guard with an animated character. Ambaan (or Dhamu) pops up and **shouts when a new device joins your Wi-Fi**, tells you when the **internet gets slow** or **goes down**, and cheers when the speed is good. A glassy corner widget shows your Wi-Fi at a glance.
 
@@ -8,8 +8,8 @@ Go to **[Releases](https://github.com/hansonds/AmbaanWiFiGuard/releases/latest)*
 
 | File | What it is |
 |---|---|
-| `AmbaanWiFiGuard-Setup-x.y.z.exe` | Installer. No admin needed. Start menu shortcuts, starts with Windows. |
-| `AmbaanWiFiGuard-Portable-x.y.z.exe` | One EXE, no install. Saves its data in an `AmbaanWiFiGuard-data` folder next to it. |
+| `PhoenicxWiFiGuard-Setup-x.y.z.exe` | Installer. No admin needed. Start menu shortcuts, starts with Windows. |
+| `PhoenicxWiFiGuard-Portable-x.y.z.exe` | One EXE, no install. Saves its data in an `PhoenicxWiFiGuard-data` folder next to it. |
 
 Needs Windows 10 or 11. The EXE is not code-signed, so Windows may say "Windows protected your PC": click **More info > Run anyway**.
 

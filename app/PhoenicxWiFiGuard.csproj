@@ -5,12 +5,12 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
-    <AssemblyName>AmbaanWiFiGuard</AssemblyName>
+    <AssemblyName>PhoenicxWiFiGuard</AssemblyName>
     <RootNamespace>Ambaan</RootNamespace>
-    <ApplicationIcon>Assets\ambaan.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Version>2.0.0</Version>
-    <Product>Ambaan WiFi Guard</Product>
+    <Product>Phoenicx WiFi Guard</Product>
     <Company>Phoenicx</Company>
     <Copyright>Phoenicx - phoenicx.org</Copyright>
     <PlatformTarget>AnyCPU</PlatformTarget>

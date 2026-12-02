@@ -472,7 +472,7 @@ namespace Ambaan
             {
                 BaselineDone = true;
                 int n = Known.Count(k => k.Value == Unnamed);
-                if (n > 0) E.RaiseBalloon("Ambaan is watching your Wi-Fi", "Found " + n + " devices already at home. Open the widget and name the ones you know.");
+                if (n > 0) E.RaiseBalloon("Phoenicx WiFi Guard is watching your Wi-Fi", "Found " + n + " devices already at home. Open the widget and name the ones you know.");
             }
             Build();
         }

@@ -12,11 +12,11 @@ using Microsoft.Win32;
 
 namespace Ambaan
 {
-    /// <summary>Where everything lives. Installed: %LOCALAPPDATA%\AmbaanWiFiGuard. Portable: a folder next to the EXE.</summary>
+    /// <summary>Where everything lives. Installed: %LOCALAPPDATA%\PhoenicxWiFiGuard. Portable: a folder next to the EXE.</summary>
     public static class Paths
     {
-        public const string AppId = "AmbaanWiFiGuard";
-        public const string AppName = "Ambaan WiFi Guard";
+        public const string AppId = "PhoenicxWiFiGuard";
+        public const string AppName = "Phoenicx WiFi Guard";
         public static string Exe => Assembly.GetExecutingAssembly().Location;
         public static string ExeDir => Path.GetDirectoryName(Exe);
         public static string Version
@@ -31,9 +31,31 @@ namespace Ambaan
         public static string UserAssets => Path.Combine(Root, "assets");
         public static string Cache => Path.Combine(Root, "cache");
 
+        /// <summary>The app was called Ambaan WiFi Guard before version 2.3.</summary>
+        public const string OldId = "AmbaanWiFiGuard";
+
+        /// <summary>Bring the data (device names, settings, history) over from the old name, once.</summary>
+        static void Migrate(string oldDir, string newDir)
+        {
+            try
+            {
+                if (Directory.Exists(newDir) || !Directory.Exists(oldDir)) return;
+                try { Directory.Move(oldDir, newDir); return; } catch { }
+                foreach (var f in Directory.GetFiles(oldDir, "*", SearchOption.AllDirectories))   // in use: copy instead
+                {
+                    var t = Path.Combine(newDir, f.Substring(oldDir.Length).TrimStart('\\'));
+                    Directory.CreateDirectory(Path.GetDirectoryName(t));
+                    try { File.Copy(f, t, false); } catch { }
+                }
+            }
+            catch { }
+        }
+
         public static void Init()
         {
             string local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppId);
+            Migrate(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), OldId), local);
+            Migrate(Path.Combine(ExeDir, OldId + "-data"), Path.Combine(ExeDir, AppId + "-data"));
             if (File.Exists(Path.Combine(ExeDir, "installed.flag"))) { Root = local; Portable = false; }
             else
             {
@@ -270,7 +292,7 @@ namespace Ambaan
         public bool PublicIpAlerts = true; public string LastPublicIp = "";
         public bool Mini = false; public double? MiniX, MiniY;
         public bool AppTraffic = false;
-        /// <summary>DNS Guard and per-app data need Ambaan to run with admin rights.</summary>
+        /// <summary>DNS Guard and per-app data need the app to run with admin rights.</summary>
         public bool NeedsAdmin => DnsGuard || AppTraffic;
 
         static string FilePath => Path.Combine(Paths.Data, "WidgetSettings.json");
@@ -407,7 +429,7 @@ namespace Ambaan
     public static class AutoStart
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        /// <summary>With DNS Guard on, Ambaan must start with admin rights: a Task Scheduler entry does that without a UAC prompt.
+        /// <summary>With DNS Guard on, the app must start with admin rights: a Task Scheduler entry does that without a UAC prompt.
         /// Otherwise a normal HKCU Run entry. Call with admin rights to switch between the two.</summary>
         public static void Sync(Settings c)
         {
@@ -416,6 +438,7 @@ namespace Ambaan
                 bool task = c.AutoStart && c.NeedsAdmin;
                 if (DnsGuard.IsAdmin)
                 {
+                    if (DnsGuard.OldTaskExists()) DnsGuard.OldTaskDisable();   // from the old name
                     if (task) DnsGuard.TaskEnable(); else if (DnsGuard.TaskExists()) DnsGuard.TaskDisable();
                 }
                 Apply(c.AutoStart && !(task && (DnsGuard.IsAdmin || DnsGuard.TaskExists())));
@@ -427,10 +450,14 @@ namespace Ambaan
         {
             try
             {
-                string oldLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Ambaan WiFi Guard.lnk");
-                if (File.Exists(oldLnk)) File.Delete(oldLnk);
+                foreach (var lnk in new[] { "Ambaan WiFi Guard.lnk", "Phoenicx WiFi Guard.lnk" })
+                {
+                    string oldLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), lnk);
+                    if (File.Exists(oldLnk)) File.Delete(oldLnk);
+                }
                 using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
                 {
+                    if (k.GetValue(Paths.OldId) != null) k.DeleteValue(Paths.OldId, false);   // old name
                     if (on) k.SetValue(Paths.AppId, "\"" + Paths.Exe + "\" --atlogin");
                     else if (k.GetValue(Paths.AppId) != null) k.DeleteValue(Paths.AppId, false);
                 }

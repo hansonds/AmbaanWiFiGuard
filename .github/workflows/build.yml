@@ -17,8 +17,8 @@ permissions:
   contents: write
 
 env:
-  APP_NAME: Ambaan WiFi Guard
-  APP_ID: AmbaanWiFiGuard
+  APP_NAME: Phoenicx WiFi Guard
+  APP_ID: PhoenicxWiFiGuard
   APP_PUBLISHER: Phoenicx
   APP_URL: https://phoenicx.org
 
@@ -62,11 +62,11 @@ jobs:
       - name: Build app
         shell: pwsh
         run: |
-          dotnet build app\AmbaanWiFiGuard.csproj -c Release "-p:Version=$env:VERSION" -nologo
+          dotnet build app\PhoenicxWiFiGuard.csproj -c Release "-p:Version=$env:VERSION" -nologo
           if ($LASTEXITCODE) { throw 'build failed' }
           New-Item -ItemType Directory -Force build, dist | Out-Null
-          Copy-Item app\bin\Release\net48\AmbaanWiFiGuard.exe build\AmbaanWiFiGuard.exe
-          Copy-Item build\AmbaanWiFiGuard.exe "dist\$env:APP_ID-Portable-$env:VERSION.exe"
+          Copy-Item app\bin\Release\net48\PhoenicxWiFiGuard.exe build\PhoenicxWiFiGuard.exe
+          Copy-Item build\PhoenicxWiFiGuard.exe "dist\$env:APP_ID-Portable-$env:VERSION.exe"
           "installed" | Set-Content build\installed.flag
           Get-ChildItem app\bin\Release\net48 | Format-Table Name, Length
 
@@ -84,34 +84,34 @@ jobs:
         continue-on-error: true
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          New-Item -ItemType Directory -Force smoke\AmbaanWiFiGuard-data\MonitorData, shots | Out-Null
-          Copy-Item build\AmbaanWiFiGuard.exe smoke\
-          '{"Expanded":true,"AutoStart":false,"AutoStartAsked":true,"AppTraffic":true}' | Set-Content smoke\AmbaanWiFiGuard-data\MonitorData\WidgetSettings.json
+          New-Item -ItemType Directory -Force smoke\PhoenicxWiFiGuard-data\MonitorData, shots | Out-Null
+          Copy-Item build\PhoenicxWiFiGuard.exe smoke\
+          '{"Expanded":true,"AutoStart":false,"AutoStartAsked":true,"AppTraffic":true}' | Set-Content smoke\PhoenicxWiFiGuard-data\MonitorData\WidgetSettings.json
           function Shot($name) {
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
             $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
             $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
             $bmp.Save("shots\$name.png"); $g.Dispose(); $bmp.Dispose()
           }
-          foreach ($v in 'widget', 'alert-new', 'settings', 'dns', 'mini', 'apps', 'heat', 'character', 'report') {
+          foreach ($v in 'widget', 'alert-new', 'alert-slow', 'settings', 'mini', 'apps') {
             $arg = if ($v -eq 'widget') { '' } else { "--show=$v" }
-            $p = Start-Process smoke\AmbaanWiFiGuard.exe -ArgumentList $arg -PassThru
+            $p = Start-Process smoke\PhoenicxWiFiGuard.exe -ArgumentList $arg -PassThru
             if ($v -eq 'apps') { Start-Sleep -Seconds 4; try { Invoke-WebRequest 'https://speed.cloudflare.com/__down?bytes=20000000' -UseBasicParsing -OutFile $env:TEMP\dl.bin } catch {}; Start-Sleep -Seconds 9 }
             else { Start-Sleep -Seconds 14 }
             Shot $v
-            if ($v -eq 'report') { Get-ChildItem smoke\AmbaanWiFiGuard-data\Reports\WeeklyReport-*.html | Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName shots\weekly-report.html } }
+            if ($v -eq 'report') { Get-ChildItem smoke\PhoenicxWiFiGuard-data\Reports\WeeklyReport-*.html | Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName shots\weekly-report.html } }
             "$v : running=" + (-not $p.HasExited)
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
           }
           "----- App.log -----"
-          Get-Content smoke\AmbaanWiFiGuard-data\MonitorData\App.log -ErrorAction SilentlyContinue
+          Get-Content smoke\PhoenicxWiFiGuard-data\MonitorData\App.log -ErrorAction SilentlyContinue
 
       - name: Save screenshots to the ci-screenshots branch
         shell: pwsh
         continue-on-error: true
         run: |
-          Copy-Item smoke\AmbaanWiFiGuard-data\MonitorData\App.log shots\App.log -ErrorAction SilentlyContinue
+          Copy-Item smoke\PhoenicxWiFiGuard-data\MonitorData\App.log shots\App.log -ErrorAction SilentlyContinue
           Set-Location shots
           git init -q -b ci-screenshots
           git -c user.name=ci -c user.email=ci@example.com add -A

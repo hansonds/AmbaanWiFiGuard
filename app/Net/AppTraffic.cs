@@ -22,7 +22,7 @@ namespace Ambaan
 
         [UnmanagedFunctionPointer(CallingConvention.Winapi)] delegate void RecordCallback(IntPtr rec);
 
-        const string Session = "AmbaanAppTraffic";
+        const string Session = "PhoenicxAppTraffic";
         static Guid KernelNetwork = new Guid("7DD42A49-5329-4832-8DFD-43D979153A88");
         static RecordCallback callback;   // kept alive: Windows calls it from native code
         static ulong session, trace;

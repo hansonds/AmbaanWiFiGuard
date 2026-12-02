@@ -167,8 +167,8 @@ namespace Ambaan
             {
                 var card = new StackPanel();
                 card.Children.Add(Ui.Text("See which apps use your data", 15, null, true));
-                card.Children.Add(Ui.Text("Ambaan reads Windows' own network events to count every app's download and upload, live and per day. " +
-                    "Windows only allows this with administrator rights, so turning it on asks for permission once. From then on Ambaan starts with admin rights at sign-in (no prompts), like DNS Guard.", 12.5, "#A3ADBD", false, true));
+                card.Children.Add(Ui.Text("Phoenicx WiFi Guard reads Windows' own network events to count every app's download and upload, live and per day. " +
+                    "Windows only allows this with administrator rights, so turning it on asks for permission once. From then on it starts with admin rights at sign-in (no prompts), like DNS Guard.", 12.5, "#A3ADBD", false, true));
                 if (AppTraffic.Error != "") card.Children.Add(Ui.Text(AppTraffic.Error, 12, "#FF7B7B", false, true));
                 var msg = Ui.Text("", 12, "#F5C26B", false, true);
                 card.Children.Add(msg);
@@ -231,7 +231,7 @@ namespace Ambaan
             sp.Children.Add(range);
             sp.Children.Add(head);
             sp.Children.Add(Ui.Card(new ScrollViewer { Content = list, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, 6));
-            var note = Ui.Text("Blue: downloaded · Purple: uploaded. Counts this PC only, while Ambaan runs. \"Windows services\" covers updates, Store and sync.", 11, "#A3ADBD", false, true);
+            var note = Ui.Text("Blue: downloaded · Purple: uploaded. Counts this PC only, while the app runs. \"Windows services\" covers updates, Store and sync.", 11, "#A3ADBD", false, true);
             note.Margin = new Thickness(2, 6, 0, 0); sp.Children.Add(note);
             var t2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
             t2.Tick += (s, e) => { if (!sp.IsVisible) { if (PresentationSource.FromVisual(sp) == null) t2.Stop(); return; } draw(); };
