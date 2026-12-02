@@ -238,7 +238,7 @@ namespace Ambaan
                     else if (Updates.Newer(latest, Paths.Version))
                     {
                         status.Text = "Version " + latest + " is available. Opening the download page...";
-                        Ui.Open("https://github.com/hansonds/AmbaanWiFiGuard/releases/latest");
+                        Ui.Open("https://github.com/hansonds/PhoenicxWiFiGuard/releases/latest");
                     }
                     else status.Text = "You have the latest version.";
                 }),
@@ -254,7 +254,7 @@ namespace Ambaan
         {
             try
             {
-                var req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/hansonds/AmbaanWiFiGuard/releases/latest");
+                var req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/hansonds/PhoenicxWiFiGuard/releases/latest");
                 req.UserAgent = "PhoenicxWiFiGuard/" + Paths.Version; req.Timeout = 10000;
                 using (var resp = req.GetResponse())
                 using (var r = new System.IO.StreamReader(resp.GetResponseStream()))

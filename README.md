@@ -4,7 +4,7 @@ A Windows Wi-Fi guard with an animated character. Ambaan (or Dhamu) pops up and 
 
 ## Download
 
-Go to **[Releases](https://github.com/hansonds/AmbaanWiFiGuard/releases/latest)** and pick one:
+Go to **[Releases](https://github.com/hansonds/PhoenicxWiFiGuard/releases/latest)** and pick one:
 
 | File | What it is |
 |---|---|
